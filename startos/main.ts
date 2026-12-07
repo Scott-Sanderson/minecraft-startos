@@ -25,9 +25,7 @@ const minecraftHealthGracePeriod = 30_000
 // opens, so it needs a much longer grace before health failures count.
 const moddedHealthGracePeriod = 300_000
 const modpackHealthGracePeriod = 900_000
-// graceful-start.sh waits up to 100 s for RCON to accept `stop`, then hands
-// the SIGTERM to mc-server-runner, whose STOP_DURATION defaults to 60 s.
-// StartOS's SIGKILL must come after both.
+// Leaves time for the RCON retry window and the runner's STOP_DURATION.
 const minecraftSigtermTimeout = 180_000
 const vanillaVersion = '26.3'
 const bundledJavaVersion: JavaVersion = 'java25'
@@ -153,12 +151,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
     }[store.modLoader],
     INIT_MEMORY: store.memory.initial,
     MAX_MEMORY: store.memory.maximum,
-    // Hand the image our managed RCON password so mc-server-runner can stop the
-    // server over RCON on restart. Without it, RCON stop fails auth; vanilla
-    // falls back to writing `stop` to the console, but modded servers run under
-    // a run.sh wrapper where that also fails, so the JVM is SIGKILLed after the
-    // termination grace instead of saving and exiting cleanly.
     RCON_PASSWORD: props['rcon.password'],
+    SERVER_RUNNER: '/start9/graceful-start.sh',
     // We manage server.properties directly via the serverProperties
     // FileHelper; tell the image not to regenerate it from env vars.
     SKIP_SERVER_PROPERTIES: 'TRUE',
@@ -228,8 +222,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addDaemon('minecraft-server', {
       subcontainer: minecraftSub,
       exec: {
-        // A stop during boot waits for RCON instead of being lost (see the script).
-        command: ['bash', '/start9/graceful-start.sh', '/image/scripts/start'],
+        command: sdk.useEntrypoint(),
         env: minecraftEnv,
         sigtermTimeout: minecraftSigtermTimeout,
       },
