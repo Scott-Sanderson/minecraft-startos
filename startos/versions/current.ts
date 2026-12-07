@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '26.3:4',
+  version: '26.3:5',
   releaseNotes: {
     en_US:
-      'Updates the pinned Minecraft server image to include the upstream Java4Shell fix. Keeps the existing protection for previously cached modded Java runtimes. Details: https://adoptium.net/news/2026/11/temurin-november-2026-cspu-java4shell',
+      'Modded servers now update their downloaded Java (8, 17, or 21) to the newest Temurin build on start, so a Java downloaded earlier receives security fixes, including the Java4Shell fix. If the update cannot be downloaded, the server starts on the Java it already has.',
     es_ES:
-      'Actualiza la imagen fijada del servidor de Minecraft para incluir la corrección de Java4Shell de upstream. Conserva la protección existente para los entornos Java modificados almacenados previamente en caché. Detalles: https://adoptium.net/news/2026/11/temurin-november-2026-cspu-java4shell',
+      'Los servidores con mods ahora actualizan al iniciar el Java descargado (8, 17 o 21) a la compilación más reciente de Temurin, de modo que un Java descargado anteriormente recibe las correcciones de seguridad, incluida la de Java4Shell. Si la actualización no se puede descargar, el servidor se inicia con el Java que ya tiene.',
     de_DE:
-      'Aktualisiert das angeheftete Minecraft-Server-Image mit dem Upstream-Fix für Java4Shell. Der bestehende Schutz für zuvor zwischengespeicherte modifizierte Java-Laufzeiten bleibt erhalten. Details: https://adoptium.net/news/2026/11/temurin-november-2026-cspu-java4shell',
+      'Modded-Server aktualisieren ihr heruntergeladenes Java (8, 17 oder 21) jetzt beim Start auf den neuesten Temurin-Build, sodass ein früher heruntergeladenes Java Sicherheitskorrekturen erhält, einschließlich der Korrektur für Java4Shell. Kann das Update nicht heruntergeladen werden, startet der Server mit dem bereits vorhandenen Java.',
     pl_PL:
-      'Aktualizuje przypięty obraz serwera Minecraft, aby zawierał poprawkę Java4Shell od upstreamu. Zachowuje istniejącą ochronę wcześniej zapisanych w pamięci podręcznej zmodyfikowanych środowisk Java. Szczegóły: https://adoptium.net/news/2026/11/temurin-november-2026-cspu-java4shell',
+      'Serwery z modami aktualizują teraz przy starcie pobraną Javę (8, 17 lub 21) do najnowszej kompilacji Temurin, dzięki czemu wcześniej pobrana Java otrzymuje poprawki bezpieczeństwa, w tym poprawkę Java4Shell. Jeśli aktualizacji nie da się pobrać, serwer uruchamia się na już posiadanej Javie.',
     fr_FR:
-      'Met à jour l’image épinglée du serveur Minecraft pour inclure le correctif Java4Shell en amont. Conserve la protection existante pour les environnements Java moddés précédemment mis en cache. Détails : https://adoptium.net/news/2026/11/temurin-november-2026-cspu-java4shell',
+      'Les serveurs moddés mettent désormais à jour au démarrage le Java téléchargé (8, 17 ou 21) vers la dernière version de Temurin, afin qu’un Java téléchargé auparavant reçoive les correctifs de sécurité, y compris celui de Java4Shell. Si la mise à jour ne peut pas être téléchargée, le serveur démarre avec le Java dont il dispose déjà.',
   },
   migrations: {
     up: async ({ effects }) => {},
