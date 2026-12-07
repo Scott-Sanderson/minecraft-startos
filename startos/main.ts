@@ -1,13 +1,15 @@
 import { rm, writeFile } from 'node:fs/promises'
 import { serverProperties } from './fileModels/server.properties'
 import {
-  type JavaVersion,
+  bundledJavaVersion,
   storeJson,
   uploadedModpackPath,
+  vanillaVersion,
 } from './fileModels/store.json'
 import { i18n } from './i18n'
 import { removeTrackedMods } from './modpacks'
 import { sdk } from './sdk'
+import { describeServer, readInstalled } from './serverStatus'
 import {
   gamePort,
   rconPort,
@@ -25,8 +27,6 @@ const minecraftHealthGracePeriod = 30_000
 // opens, so it needs a much longer grace before health failures count.
 const moddedHealthGracePeriod = 300_000
 const modpackHealthGracePeriod = 900_000
-const vanillaVersion = '26.3'
-const bundledJavaVersion: JavaVersion = 'java25'
 
 const proxyConfig = ({
   proxyPort,
@@ -248,8 +248,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
             return minecraftStatus
           }
 
+          // Say what is running, so users need not dig through the logs.
           return sdk.healthCheck.checkPortListening(effects, rconPort, {
-            successMessage: i18n('Minecraft server is ready'),
+            successMessage: describeServer(store, await readInstalled(store)),
             errorMessage: i18n('Minecraft server is ready, waiting for RCON'),
           })
         },

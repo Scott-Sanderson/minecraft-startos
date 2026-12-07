@@ -256,6 +256,22 @@ const dict = {
   'Fabric Loader Version': 495,
   'Optional. The NeoForge build to install, e.g. "21.8.54". It must be a build for the Minecraft version above. Leave empty to install the newest build for that version, re-checked on every start. NeoForge refuses clients on a different build, so pin it once players are set up.': 496,
   'Optional. The Fabric Loader build to install, e.g. "0.19.5". Leave empty to install the newest build, re-checked on every start. Pin it to keep the server on one build across restarts.': 497,
+
+  // serverStatus.ts, getServerInfo.ts, modLoader.ts (status at a glance)
+  Vanilla: 500,
+  'Modrinth Modpack': 501,
+  'uploaded .mrpack': 502,
+  'Modpack ${name}': 503,
+  '1 mod': 504,
+  '${count} mods': 505,
+  'A release number, such as 1.21.8': 506,
+  Java: 507,
+  'Loader Build': 508,
+  'Pack Loader': 509,
+  'Not installed yet': 510,
+  'Set by the modpack.': 511,
+  'Pinned in the Mod Loader action.': 512,
+  'The newest build when the server last started. Pin it in the Mod Loader action to keep it.': 513,
 } as const
 
 /**

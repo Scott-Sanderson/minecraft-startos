@@ -10,6 +10,7 @@ import {
   uploadedModpackPath,
 } from '../../fileModels/store.json'
 import { i18n } from '../../i18n'
+import { supportedMinecraftVersions } from '../../minecraftVersions'
 import { maximumUploadBytes, replaceUploadedModpack } from '../../modpacks'
 import { sdk } from '../../sdk'
 
@@ -106,18 +107,53 @@ const toVersionValue = (version: string | undefined): VersionValue =>
       ? { selection: version, value: {} }
       : { selection: 'pinned', value: { version } }
 
-const moddedSpec = (loader: 'neoforge' | 'fabric') =>
-  InputSpec.of({
-    minecraftVersion: Value.text({
+const minecraftVersionDescription = () =>
+  i18n(
+    'Minecraft version for the modded server. It must be supported by the loader, the mods, and the chosen Java. Every client must run this version.',
+  )
+
+// A dropdown of the stable releases the loader has builds for, plus the saved
+// version if the loader no longer lists it. Free text when the list can't be
+// fetched, so the form still opens offline.
+const minecraftVersionField = (
+  versions: string[] | null,
+  saved: string | undefined,
+) => {
+  if (!versions) {
+    return Value.text({
       name: i18n('Minecraft Version'),
-      description: i18n(
-        'Minecraft version for the modded server. It must be supported by the loader, the mods, and the chosen Java. Every client must run this version.',
-      ),
+      description: minecraftVersionDescription(),
       required: true,
       default: defaultModMinecraftVersion,
       placeholder: '1.21.8',
       masked: false,
-    }),
+      patterns: [
+        {
+          regex: '^\\d+(\\.\\d+)+$',
+          description: i18n('A release number, such as 1.21.8'),
+        },
+      ],
+    })
+  }
+  const options =
+    saved && !versions.includes(saved) ? [saved, ...versions] : versions
+  return Value.select({
+    name: i18n('Minecraft Version'),
+    description: minecraftVersionDescription(),
+    default: options.includes(defaultModMinecraftVersion)
+      ? defaultModMinecraftVersion
+      : options[0],
+    values: Object.fromEntries(options.map((v) => [v, v])),
+  })
+}
+
+const moddedSpec = (
+  loader: 'neoforge' | 'fabric',
+  versions: string[] | null,
+  saved: string | undefined,
+) =>
+  InputSpec.of({
+    minecraftVersion: minecraftVersionField(versions, saved),
     loaderVersion: Value.text({
       name:
         loader === 'neoforge'
@@ -168,6 +204,14 @@ const moddedSpec = (loader: 'neoforge' | 'fabric') =>
   })
 
 const inputSpec = async ({ effects }: { effects: T.Effects }) => {
+  const [store, neoforgeVersions, fabricVersions] = await Promise.all([
+    storeJson.read().once(),
+    supportedMinecraftVersions('neoforge'),
+    supportedMinecraftVersions('fabric'),
+  ])
+  const savedVersion = (loader: 'neoforge' | 'fabric') =>
+    store?.modLoader === loader ? store.modMinecraftVersion : undefined
+
   const modpackSpec = InputSpec.of({
     source: Value.union({
       name: i18n('Modpack Source'),
@@ -240,11 +284,11 @@ const inputSpec = async ({ effects }: { effects: T.Effects }) => {
     },
     neoforge: {
       name: i18n('NeoForge (recommended for mods)'),
-      spec: moddedSpec('neoforge'),
+      spec: moddedSpec('neoforge', neoforgeVersions, savedVersion('neoforge')),
     },
     fabric: {
       name: i18n('Fabric'),
-      spec: moddedSpec('fabric'),
+      spec: moddedSpec('fabric', fabricVersions, savedVersion('fabric')),
     },
     modpack: {
       name: i18n(

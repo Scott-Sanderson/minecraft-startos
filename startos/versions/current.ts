@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '26.3:5',
+  version: '26.3:8',
   releaseNotes: {
     en_US:
-      'Modded servers now update their downloaded Java (8, 17, or 21) to the newest Temurin build on start, so a Java downloaded earlier receives security fixes, including the Java4Shell fix. If the update cannot be downloaded, the server starts on the Java it already has.',
+      'Shows what the server is running at a glance. The health check now names the loader, Minecraft version and Java (for example "Fabric 0.20.1 · Minecraft 1.21.8 · Java 21 · 3 mods"), and Get Server Info lists the loader, its build, the Minecraft version, Java, the mods and the modpack. In the Mod Loader action, Minecraft Version is now a list of the releases the chosen loader supports.',
     es_ES:
-      'Los servidores con mods ahora actualizan al iniciar el Java descargado (8, 17 o 21) a la compilación más reciente de Temurin, de modo que un Java descargado anteriormente recibe las correcciones de seguridad, incluida la de Java4Shell. Si la actualización no se puede descargar, el servidor se inicia con el Java que ya tiene.',
+      'Muestra de un vistazo lo que ejecuta el servidor. La comprobación de estado ahora indica el cargador, la versión de Minecraft y Java (por ejemplo "Fabric 0.20.1 · Minecraft 1.21.8 · Java 21 · 3 mods"), y Get Server Info muestra el cargador, su compilación, la versión de Minecraft, Java, los mods y el modpack. En la acción Mod Loader, Minecraft Version es ahora una lista de las versiones que admite el cargador elegido.',
     de_DE:
-      'Modded-Server aktualisieren ihr heruntergeladenes Java (8, 17 oder 21) jetzt beim Start auf den neuesten Temurin-Build, sodass ein früher heruntergeladenes Java Sicherheitskorrekturen erhält, einschließlich der Korrektur für Java4Shell. Kann das Update nicht heruntergeladen werden, startet der Server mit dem bereits vorhandenen Java.',
+      'Zeigt auf einen Blick, was der Server ausführt. Die Zustandsprüfung nennt jetzt Loader, Minecraft-Version und Java (zum Beispiel "Fabric 0.20.1 · Minecraft 1.21.8 · Java 21 · 3 mods"), und Get Server Info listet Loader, dessen Build, Minecraft-Version, Java, Mods und Modpack auf. In der Aktion Mod Loader ist Minecraft Version jetzt eine Liste der Versionen, die der gewählte Loader unterstützt.',
     pl_PL:
-      'Serwery z modami aktualizują teraz przy starcie pobraną Javę (8, 17 lub 21) do najnowszej kompilacji Temurin, dzięki czemu wcześniej pobrana Java otrzymuje poprawki bezpieczeństwa, w tym poprawkę Java4Shell. Jeśli aktualizacji nie da się pobrać, serwer uruchamia się na już posiadanej Javie.',
+      'Pokazuje na pierwszy rzut oka, co uruchamia serwer. Kontrola stanu podaje teraz loader, wersję Minecrafta i Javę (na przykład "Fabric 0.20.1 · Minecraft 1.21.8 · Java 21 · 3 mods"), a Get Server Info wyświetla loader, jego kompilację, wersję Minecrafta, Javę, mody i modpack. W akcji Mod Loader pole Minecraft Version jest teraz listą wersji obsługiwanych przez wybrany loader.',
     fr_FR:
-      'Les serveurs moddés mettent désormais à jour au démarrage le Java téléchargé (8, 17 ou 21) vers la dernière version de Temurin, afin qu’un Java téléchargé auparavant reçoive les correctifs de sécurité, y compris celui de Java4Shell. Si la mise à jour ne peut pas être téléchargée, le serveur démarre avec le Java dont il dispose déjà.',
+      'Montre d’un coup d’œil ce que le serveur exécute. Le contrôle de santé indique désormais le chargeur, la version de Minecraft et Java (par exemple « Fabric 0.20.1 · Minecraft 1.21.8 · Java 21 · 3 mods »), et Get Server Info affiche le chargeur, sa version, la version de Minecraft, Java, les mods et le modpack. Dans l’action Mod Loader, Minecraft Version est désormais une liste des versions prises en charge par le chargeur choisi.',
   },
   migrations: {
     up: async ({ effects }) => {},

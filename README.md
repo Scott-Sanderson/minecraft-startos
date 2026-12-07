@@ -155,6 +155,7 @@ The gameplay settings and the memory allocation.
 Vanilla, NeoForge, or Fabric with the Minecraft version, an optional loader build, the Java, and the mod list for the modded options — or a Modrinth modpack, which brings its own Minecraft version, loader build, mods, configs and overrides, and takes the Java it should run on.
 
 - **What it changes:** the loader, the version, the loader build, the Java, and the mods in the store — and through them the Java the server runs on. For a modpack: the pack's source (a slug, a project or version URL, a direct `.mrpack` URL, or an uploaded file), the Java, whether to force a re-sync, and files to exclude.
+- **Minecraft Version is a list of the stable releases the chosen loader has builds for**, fetched when the form opens from Fabric's meta API (`meta.fabricmc.net/v2/versions/game`, `stable` only) or NeoForge's Maven (`maven.neoforged.net`, release builds mapped to their Minecraft version; betas skipped). A saved version the loader no longer lists stays selectable. If either lookup fails or takes over 5 s, that loader's field falls back to free text, validated only as a release number — the form still opens offline. The list says the loader supports the version, not that the chosen mods or Java do.
 - **Java Version is offered for every modded option, never for vanilla.** Java 21 is the default and runs NeoForge and current Fabric; Java 17 covers the 1.17–1.20 loaders; Java 8 covers packs built for it, such as Forge 1.12.2; Java 25 is the bundled one. The first start on a Java other than the bundled one downloads it.
 - **The loader build floats unless pinned.** With NeoForge Version or Fabric Loader Version empty, the image installs the newest loader build for the Minecraft version and re-resolves it on every start, so a restart after an upstream release moves the server onto the new build. A pinned build is passed as `NEOFORGE_VERSION` or `FABRIC_LOADER_VERSION` and is installed until it is changed; a build that does not exist for the Minecraft version fails the start, which the server log names. NeoForge refuses a client on a different build than the server; Fabric does not check.
 - **Cost:** the service restarts, downloading a Java it has not used before, and, for a modded start, re-downloads mods; a modpack start installs the pack.
@@ -208,7 +209,7 @@ Permanently deletes a world directory.
 
 #### Get Server Info
 
-Reports the configured settings and the console username. Requires the service to be running.
+Reports what the server runs — mod loader, Minecraft version, loader build, Java, mods or modpack, resolved as the health check's message is — then the configured settings and the console username. Requires the service to be running.
 
 #### Get Live Server Stats
 
@@ -235,6 +236,8 @@ Three checks, one per daemon.
 | `rcon-proxy`       | "RCON Web Admin Proxy" | The proxy's port is listening           | —                              |
 
 **The server's check is two-stage on purpose.** The game port opens before RCON does, and everything this package does administratively goes over RCON — so the check reports "waiting for RCON" in the window where players could connect but the console and the world actions could not.
+
+**When it passes, its message says what is running**, so a support question about "which server is this" needs no logs: `Vanilla 26.3 · Java 25`, `Fabric 0.20.1 · Minecraft 1.21.8 · Java 21 · 3 mods`, `Modpack cobblemon-fabric · Fabric 0.16.14 · Minecraft 1.21.1 · Java 21`. The loader build and a modpack's Minecraft version and loader are what the image actually installed, read from its manifests on the volume (`.fabric-manifest.json`, `.neoforge-manifest.json`, `.modrinth-modpack-manifest.json`) — so an unpinned build shows the one the last start resolved to. A manifest is ignored when its Minecraft version differs from the configured one, because the image leaves a previous loader's manifest behind; the message then falls back to the stored request (a pinned build, or the loader name alone). `startos/serverStatus.ts` builds the line, and Get Server Info shows the same facts.
 
 The modded grace period is ten times the vanilla one because a modded first start downloads a loader and a mod set before it listens at all. A modpack's is longer again: a first install also downloads and verifies every jar in the pack, and a large pack over a home connection outruns the modded allowance.
 
