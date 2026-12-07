@@ -29,7 +29,7 @@ This package runs a vanilla Minecraft Java Edition server alongside a built-in R
 
 Use the address shown on the **Minecraft Server** interface as the server address in the Minecraft Java Edition client. The port is the standard `25565` — no port number is needed in the client.
 
-To see what the server is running, look at the **Minecraft Server** health check on the service's Dashboard. Once it is green, its message names the loader, Minecraft version and Java, for example `Vanilla 26.3 · Java 25` or `Fabric 0.20.1 · Minecraft 1.21.8 · Java 21 · 3 mods`.
+To check which Minecraft and loader builds your players need, look at the **Minecraft Server** health check on the Dashboard. The green check shows the installed versions.
 
 ### RCON Web Admin interface
 
@@ -39,8 +39,8 @@ The **Web Admin** interface is the RCON-backed server console. Once logged in, y
 
 - **Set Web Admin Password** — generate a fresh random Web Admin password and show it once. Re-run any time to rotate the password; it asks for confirmation first, and the service restarts automatically to apply it.
 - **Configure Server** — gameplay, world generation, performance, networking-related toggles (online mode, max players), and memory profile.
-- **Mod Loader** — switch the server between Vanilla (default), NeoForge, or Fabric and install mods, or install a whole Modrinth modpack. For NeoForge/Fabric, pick a Minecraft version from the releases that loader supports (if the list can't be loaded, type one instead) and enter Modrinth project slugs (e.g. `giants-of-the-cretaceous`), and required dependencies download automatically; the loader build can be pinned, or left empty to keep the newest one. A modpack — a Modrinth slug, project or version URL, direct `.mrpack` URL, or uploaded `.mrpack` file — brings its own Minecraft version, loader build, mods, and configs. Every modded option also has a **Java Version** (Java 25, Java 21 by default, Java 17, or Java 8). If you pick a Java version that isn't bundled, it downloads the first time you use it. The server checks for updates each time it starts and keeps using its downloaded Java if an update fails.
-- **Get Server Info** — show what the server runs (mod loader, Minecraft version, loader build, Java, mods or modpack) and the active server configuration (game mode, difficulty, memory, MOTD, max players, whitelist state, whitelisted players, Web Admin username).
+- **Mod Loader** — switch between Vanilla, NeoForge, Fabric, and Modrinth modpacks. For NeoForge or Fabric, choose a stable Minecraft release or select **Enter a version** if it isn't listed. Enter Modrinth project slugs for any mods you want. Required dependencies download automatically. Leave the loader build blank to follow releases, or enter an exact build to pin it. A Modrinth modpack brings its own Minecraft version, loader build, mods, and configs. If you pick a Java version that isn't bundled, it downloads the first time you use it. The server checks for updates each time it starts and keeps using its downloaded Java if an update fails.
+- **Get Server Info** — check the installed versions, whether the loader build is pinned, and your server settings, including configured mods and the Web Admin username.
 
 ### Mods and modded clients
 

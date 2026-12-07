@@ -9,9 +9,12 @@ import {
 import { i18n } from './i18n'
 import { removeTrackedMods } from './modpacks'
 import { sdk } from './sdk'
-import { describeServer, readInstalled } from './serverStatus'
 import {
-  gamePort,
+  checkServerReady,
+  describeServer,
+  readServerStatus,
+} from './serverStatus'
+import {
   rconPort,
   webAdminPort,
   webAdminProxyPort,
@@ -235,24 +238,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
             ? moddedHealthGracePeriod
             : minecraftHealthGracePeriod,
         fn: async () => {
-          const minecraftStatus = await sdk.healthCheck.checkPortListening(
-            effects,
-            gamePort,
-            {
-              successMessage: i18n('Minecraft server is ready'),
-              errorMessage: i18n('Minecraft server is not ready'),
-            },
-          )
+          const ready = await checkServerReady(effects)
+          if (ready.result !== 'success') return ready
 
-          if (minecraftStatus.result !== 'success') {
-            return minecraftStatus
+          return {
+            ...ready,
+            message: describeServer(await readServerStatus(store)),
           }
-
-          // Say what is running, so users need not dig through the logs.
-          return sdk.healthCheck.checkPortListening(effects, rconPort, {
-            successMessage: describeServer(store, await readInstalled(store)),
-            errorMessage: i18n('Minecraft server is ready, waiting for RCON'),
-          })
         },
       },
       requires: jre ? ['ensure-jre'] : [],

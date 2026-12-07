@@ -1,8 +1,11 @@
-// Stable Minecraft releases each loader publishes builds for, newest first.
-// Fetched when the Mod Loader form opens; null when the lookup fails, so the
-// form can fall back to a free-text field.
+import { z } from '@start9labs/start-sdk'
+import type { StandaloneModLoader } from './fileModels/store.json'
 
 const lookupTimeoutMs = 5_000
+const fabricGameVersions = z.array(
+  z.object({ version: z.string().min(1), stable: z.boolean() }),
+)
+const neoForgeBuilds = z.object({ versions: z.array(z.string()) })
 
 const fetchJson = async (url: string): Promise<unknown> => {
   const res = await fetch(url, { signal: AbortSignal.timeout(lookupTimeoutMs) })
@@ -10,76 +13,39 @@ const fetchJson = async (url: string): Promise<unknown> => {
   return res.json()
 }
 
-// Fabric lists every game version it has intermediary mappings for, newest
-// first, with snapshots and pre-releases marked unstable.
 const fabricVersions = async (): Promise<string[]> => {
-  const body = (await fetchJson(
-    'https://meta.fabricmc.net/v2/versions/game',
-  )) as { version: string; stable: boolean }[]
+  const body = fabricGameVersions.parse(
+    await fetchJson('https://meta.fabricmc.net/v2/versions/game'),
+  )
   return body.filter((v) => v.stable).map((v) => v.version)
 }
 
-// NeoForge build numbers encode the Minecraft version they target:
-// 21.8.54 is for 1.21.8, 21.0.167 for 1.21, and from the 26.x year-based
-// releases on, 26.1.0.3 is for 26.1 and 26.1.2.7 for 26.1.2. Betas and
-// pre-release builds carry a suffix and are skipped.
+// NeoForge adds a fourth component for year-based builds.
 export const neoforgeMinecraftVersion = (build: string): string | null => {
-  if (!/^\d+(\.\d+)+$/.test(build)) return null
-  const [a, b, c] = build.split('.').map(Number)
-  if (a >= 26) {
-    if (b === undefined || c === undefined) return null
-    return c === 0 ? `${a}.${b}` : `${a}.${b}.${c}`
-  }
-  if (b === undefined) return null
-  return b === 0 ? `1.${a}` : `1.${a}.${b}`
+  if (!/^\d+(\.\d+){2,3}$/.test(build)) return null
+  const parts = build.split('.')
+  const [major, minor, patch] = parts.length === 3 ? ['1', ...parts] : parts
+  return patch === '0' ? `${major}.${minor}` : `${major}.${minor}.${patch}`
 }
-
-const compareVersions = (x: string, y: string): number => {
-  const xs = x.split('.').map(Number)
-  const ys = y.split('.').map(Number)
-  for (let i = 0; i < Math.max(xs.length, ys.length); i++) {
-    const d = (xs[i] ?? 0) - (ys[i] ?? 0)
-    if (d !== 0) return d
-  }
-  return 0
-}
-
-// NeoForge's 1.20.1 builds were published under the legacy
-// net.neoforged:forge artifact, versioned like 1.20.1-47.1.106; the installer
-// still supports them.
-export const legacyNeoforgeMinecraftVersion = (build: string): string | null =>
-  build.match(/^(1\.\d+(?:\.\d+)?)-\d+(?:\.\d+)*$/)?.[1] ?? null
-
-const mavenVersions = async (artifact: string): Promise<string[]> =>
-  (
-    (await fetchJson(
-      `https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/${artifact}`,
-    )) as { versions: string[] }
-  ).versions
 
 const neoforgeVersions = async (): Promise<string[]> => {
-  const [current, legacy] = await Promise.allSettled([
-    mavenVersions('neoforge'),
-    mavenVersions('forge'),
-  ])
-  if (current.status === 'rejected') throw current.reason
-  const versions = new Set<string>()
-  for (const build of current.value) {
+  const body = neoForgeBuilds.parse(
+    await fetchJson(
+      'https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge',
+    ),
+  )
+  // NeoForge ships Minecraft 1.20.1 under net.neoforged:forge.
+  const versions = new Set(['1.20.1'])
+  for (const build of body.versions) {
     const mc = neoforgeMinecraftVersion(build)
     if (mc) versions.add(mc)
   }
-  // The legacy list only adds 1.20.1; losing it must not lose the rest.
-  if (legacy.status === 'fulfilled') {
-    for (const build of legacy.value) {
-      const mc = legacyNeoforgeMinecraftVersion(build)
-      if (mc) versions.add(mc)
-    }
-  }
-  return [...versions].sort(compareVersions).reverse()
+  return [...versions].sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
 }
 
+// The release list does not restrict manual entry.
 export const supportedMinecraftVersions = async (
-  loader: 'neoforge' | 'fabric',
+  loader: StandaloneModLoader,
 ): Promise<string[] | null> => {
   try {
     const versions =

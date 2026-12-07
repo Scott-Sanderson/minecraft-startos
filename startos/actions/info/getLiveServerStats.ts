@@ -1,21 +1,7 @@
 import { i18n } from '../../i18n'
 import { connectToRcon } from '../../rcon'
 import { sdk } from '../../sdk'
-
-const toSingle = (
-  name: string,
-  value: string,
-  description: string | null = null,
-) => ({
-  name,
-  description,
-  type: 'single' as const,
-  value,
-  copyable: false,
-  qr: false,
-  launchable: false,
-  masked: false,
-})
+import { actionRow } from '../../utils'
 
 const parseInteger = (value: string | null): number | null => {
   if (!value) return null
@@ -174,13 +160,13 @@ export const getLiveServerStats = sdk.Action.withoutInput(
         result: {
           type: 'group',
           value: [
-            toSingle(
+            actionRow(
               i18n('Players Online'),
               players.online !== null && players.max !== null
                 ? `${players.online}/${players.max}`
                 : i18n('Unavailable'),
             ),
-            toSingle(
+            actionRow(
               i18n('Connected Players'),
               players.online === 0
                 ? i18n('None')
@@ -188,23 +174,23 @@ export const getLiveServerStats = sdk.Action.withoutInput(
                   ? players.players.join(', ')
                   : i18n('Unavailable'),
             ),
-            toSingle(i18n('Time of Day'), describeTimeOfDay(daytimeTicks)),
-            toSingle(
+            actionRow(i18n('Time of Day'), describeTimeOfDay(daytimeTicks)),
+            actionRow(
               i18n('In-Game Clock'),
               clock ? `${clock}` : i18n('Unavailable'),
               i18n('Minecraft day starts at 06:00'),
             ),
-            toSingle(
+            actionRow(
               i18n('Daytime Ticks'),
               daytimeTicks !== null
                 ? daytimeTicks.toString()
                 : i18n('Unavailable'),
             ),
-            toSingle(
+            actionRow(
               i18n('World Day'),
               worldDay !== null ? worldDay.toString() : i18n('Unavailable'),
             ),
-            toSingle(i18n('Moon Phase'), describeMoonPhase(worldDay)),
+            actionRow(i18n('Moon Phase'), describeMoonPhase(worldDay)),
           ],
         },
       }

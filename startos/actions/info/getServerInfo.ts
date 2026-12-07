@@ -3,27 +3,53 @@ import { storeJson } from '../../fileModels/store.json'
 import { i18n } from '../../i18n'
 import { sdk } from '../../sdk'
 import {
+  checkServerReady,
   javaName,
   loaderName,
-  minecraftVersion,
-  modpackName,
-  readInstalled,
+  readServerStatus,
+  type ServerStatus,
 } from '../../serverStatus'
+import { actionRow } from '../../utils'
 
-const row = (
-  name: string,
-  value: string,
-  description: string | null = null,
-) => ({
-  name,
-  description,
-  type: 'single' as const,
-  value,
-  copyable: false,
-  qr: false,
-  launchable: false,
-  masked: false,
-})
+const serverRows = (status: ServerStatus) => {
+  const rows = [actionRow(i18n('Mod Loader'), loaderName(status.modLoader))]
+  if (status.modLoader === 'modpack') {
+    rows.push(actionRow(i18n('Modpack'), status.pack.name ?? i18n('Unavailable')))
+    if (status.pack.loader) {
+      rows.push(actionRow(i18n('Pack Loader'), loaderName(status.pack.loader)))
+    }
+  }
+  rows.push(
+    actionRow(
+      i18n('Minecraft Version'),
+      status.minecraftVersion ?? i18n('Unavailable'),
+    ),
+  )
+  if ('build' in status) {
+    const descriptions = {
+      modpack: i18n('Set by the modpack.'),
+      pinned: i18n('Pinned in the Mod Loader action.'),
+      floating: i18n(
+        'Resolved on each start. Pin an exact build in the Mod Loader action to keep it.',
+      ),
+    }
+    rows.push(
+      actionRow(
+        i18n('Loader Build'),
+        status.build.installed ?? i18n('Unavailable'),
+        descriptions[status.build.policy],
+      ),
+    )
+  }
+  rows.push(actionRow(i18n('Java'), javaName(status.javaVersion)))
+  if ('configuredMods' in status) {
+    const mods = status.configuredMods
+      .map(({ slug, version }) => (version ? `${slug} (${version})` : slug))
+      .join(', ')
+    rows.push(actionRow(i18n('Configured Mods'), mods || i18n('None')))
+  }
+  return rows
+}
 
 export const getServerInfo = sdk.Action.withoutInput(
   'get-server-info',
@@ -35,7 +61,7 @@ export const getServerInfo = sdk.Action.withoutInput(
     group: i18n('Info'),
     visibility: 'enabled',
   }),
-  async () => {
+  async ({ effects }) => {
     const props = await serverProperties.read().once()
     const store = await storeJson.read().once()
 
@@ -48,145 +74,41 @@ export const getServerInfo = sdk.Action.withoutInput(
       }
     }
 
-    const installed = await readInstalled(store)
-    const isModded = store.modLoader !== 'vanilla'
-    const isModpack = store.modLoader === 'modpack'
-    const loaderBuild =
-      installed.loaderBuild ?? (isModpack ? undefined : store.loaderVersion)
-    // NeoForge also accepts the floating selectors "latest" and "beta".
-    const pinned =
-      !isModpack &&
-      !!store.loaderVersion &&
-      !(
-        store.modLoader === 'neoforge' &&
-        ['latest', 'beta'].includes(store.loaderVersion.toLowerCase())
-      )
-
-    const engineRows = [
-      row(i18n('Mod Loader'), loaderName(store.modLoader)),
-      ...(isModpack
-        ? [
-            row(i18n('Modpack'), modpackName(store, installed)),
-            ...(installed.loader
-              ? [row(i18n('Pack Loader'), loaderName(installed.loader))]
-              : []),
-          ]
-        : []),
-      row(
-        i18n('Minecraft Version'),
-        minecraftVersion(store, installed) ?? i18n('Not installed yet'),
-      ),
-      ...(isModded
-        ? [
-            row(
-              i18n('Loader Build'),
-              loaderBuild ?? i18n('Not installed yet'),
-              isModpack
-                ? i18n('Set by the modpack.')
-                : pinned
-                  ? i18n('Pinned in the Mod Loader action.')
-                  : i18n(
-                      'The newest build when the server last started. Pin it in the Mod Loader action to keep it.',
-                    ),
-            ),
-          ]
-        : []),
-      row(i18n('Java'), javaName(store)),
-      ...(isModded && !isModpack
-        ? [
-            row(
-              i18n('Mods'),
-              store.mods.length
-                ? store.mods
-                    .map((m) =>
-                      m.version ? `${m.slug} (${m.version})` : m.slug,
-                    )
-                    .join(', ')
-                : i18n('None'),
-            ),
-          ]
-        : []),
-    ]
-
+    const ready = await checkServerReady(effects)
+    const engineRows =
+      ready.result === 'success' ? serverRows(await readServerStatus(store)) : []
     return {
       version: '1',
       title: i18n('Server Configuration'),
-      message: null,
+      message: ready.result === 'success' ? null : (ready.message ?? null),
       result: {
         type: 'group',
         value: [
           ...engineRows,
+          actionRow(i18n('Game Mode'), props.gamemode),
+          actionRow(i18n('Difficulty'), props.difficulty),
+          actionRow(
+            i18n('Memory Allocation'),
+            i18n('${initial} to ${maximum}', {
+              initial: store.memory.initial,
+              maximum: store.memory.maximum,
+            }),
+          ),
+          actionRow(i18n('Message of the Day'), props.motd),
+          actionRow(i18n('Max Players'), props['max-players'].toString()),
+          actionRow(
+            i18n('Whitelist Enabled'),
+            props['white-list'] ? i18n('Yes') : i18n('No'),
+          ),
           {
-            name: i18n('Game Mode'),
-            description: null,
-            type: 'single' as const,
-            value: props.gamemode,
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Difficulty'),
-            description: null,
-            type: 'single' as const,
-            value: props.difficulty,
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Memory Allocation'),
-            description: null,
-            type: 'single' as const,
-            value: `${store.memory.initial} to ${store.memory.maximum}`,
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Message of the Day'),
-            description: null,
-            type: 'single' as const,
-            value: props.motd,
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Max Players'),
-            description: null,
-            type: 'single' as const,
-            value: props['max-players'].toString(),
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Whitelist Enabled'),
-            description: null,
-            type: 'single' as const,
-            value: props['white-list'] ? i18n('Yes') : i18n('No'),
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Username'),
-            description: i18n(
-              'Access the Web Admin UI through the "Web Admin" interface in StartOS.',
+            ...actionRow(
+              i18n('Username'),
+              store.webAdminUsername,
+              i18n(
+                'Access the Web Admin UI through the "Web Admin" interface in StartOS.',
+              ),
             ),
-            type: 'single' as const,
-            value: store.webAdminUsername,
             copyable: true,
-            qr: false,
-            launchable: false,
-            masked: false,
           },
         ],
       },
