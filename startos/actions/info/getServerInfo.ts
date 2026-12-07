@@ -53,7 +53,14 @@ export const getServerInfo = sdk.Action.withoutInput(
     const isModpack = store.modLoader === 'modpack'
     const loaderBuild =
       installed.loaderBuild ?? (isModpack ? undefined : store.loaderVersion)
-    const pinned = !isModpack && !!store.loaderVersion
+    // NeoForge also accepts the floating selectors "latest" and "beta".
+    const pinned =
+      !isModpack &&
+      !!store.loaderVersion &&
+      !(
+        store.modLoader === 'neoforge' &&
+        ['latest', 'beta'].includes(store.loaderVersion.toLowerCase())
+      )
 
     const engineRows = [
       row(i18n('Mod Loader'), loaderName(store.modLoader)),

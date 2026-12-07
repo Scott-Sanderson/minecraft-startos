@@ -44,14 +44,36 @@ const compareVersions = (x: string, y: string): number => {
   return 0
 }
 
+// NeoForge's 1.20.1 builds were published under the legacy
+// net.neoforged:forge artifact, versioned like 1.20.1-47.1.106; the installer
+// still supports them.
+export const legacyNeoforgeMinecraftVersion = (build: string): string | null =>
+  build.match(/^(1\.\d+(?:\.\d+)?)-\d+(?:\.\d+)*$/)?.[1] ?? null
+
+const mavenVersions = async (artifact: string): Promise<string[]> =>
+  (
+    (await fetchJson(
+      `https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/${artifact}`,
+    )) as { versions: string[] }
+  ).versions
+
 const neoforgeVersions = async (): Promise<string[]> => {
-  const body = (await fetchJson(
-    'https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge',
-  )) as { versions: string[] }
+  const [current, legacy] = await Promise.allSettled([
+    mavenVersions('neoforge'),
+    mavenVersions('forge'),
+  ])
+  if (current.status === 'rejected') throw current.reason
   const versions = new Set<string>()
-  for (const build of body.versions) {
+  for (const build of current.value) {
     const mc = neoforgeMinecraftVersion(build)
     if (mc) versions.add(mc)
+  }
+  // The legacy list only adds 1.20.1; losing it must not lose the rest.
+  if (legacy.status === 'fulfilled') {
+    for (const build of legacy.value) {
+      const mc = legacyNeoforgeMinecraftVersion(build)
+      if (mc) versions.add(mc)
+    }
   }
   return [...versions].sort(compareVersions).reverse()
 }
