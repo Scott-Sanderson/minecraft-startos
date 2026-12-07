@@ -240,6 +240,8 @@ The modded grace period is ten times the vanilla one because a modded first star
 
 **The `ensure-jre` oneshot has no check of its own.** While a Java is downloading, "Minecraft Server" reports _waiting_. If the update fails, the service logs the failure and starts on the cached runtime if one is available. Without a cache, the oneshot retries and the server waits for the selected Java.
 
+**Stopping saves the world, even mid-boot.** The server's command is `assets/graceful-start.sh`, which runs the image's entrypoint in a session of its own and handles the SIGTERM itself: it retries `rcon-cli stop` every 2 s until the server accepts it, then waits for the server to save and exit. mc-server-runner's own stop cannot do this — it tries RCON once, and its console fallback cannot reach the server under StartOS — so a stop sent while RCON was down, as during boot, was lost and the server was killed without saving. If RCON does not answer within 100 s, the script passes the SIGTERM to mc-server-runner, whose 60 s `STOP_DURATION` still ends inside the daemon's 180 s SIGTERM grace. A restart during the image's pre-Java setup (loader, mod or modpack downloads) has no world open and only costs the download.
+
 None of the three says anything about the world: lag, a corrupt chunk, or a mod failing to load all show three green checks and an error in the server logs.
 
 ## Backups and Restore

@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '26.3:5',
+  version: '26.3:7',
   releaseNotes: {
     en_US:
-      'Modded servers now update their downloaded Java (8, 17, or 21) to the newest Temurin build on start, so a Java downloaded earlier receives security fixes, including the Java4Shell fix. If the update cannot be downloaded, the server starts on the Java it already has.',
+      'Restarting or stopping the server while it is still starting up, for example by running Create World right after a change, now lets it finish loading and save the world instead of force-killing it after a minute. Slow-loading worlds also get more time to save on stop.',
     es_ES:
-      'Los servidores con mods ahora actualizan al iniciar el Java descargado (8, 17 o 21) a la compilación más reciente de Temurin, de modo que un Java descargado anteriormente recibe las correcciones de seguridad, incluida la de Java4Shell. Si la actualización no se puede descargar, el servidor se inicia con el Java que ya tiene.',
+      'Reiniciar o detener el servidor mientras aún se está iniciando, por ejemplo al ejecutar Create World justo después de un cambio, ahora le permite terminar de cargar y guardar el mundo en lugar de forzar su cierre al cabo de un minuto. Los mundos que tardan en cargar también disponen de más tiempo para guardarse al detenerse.',
     de_DE:
-      'Modded-Server aktualisieren ihr heruntergeladenes Java (8, 17 oder 21) jetzt beim Start auf den neuesten Temurin-Build, sodass ein früher heruntergeladenes Java Sicherheitskorrekturen erhält, einschließlich der Korrektur für Java4Shell. Kann das Update nicht heruntergeladen werden, startet der Server mit dem bereits vorhandenen Java.',
+      'Wird der Server neu gestartet oder gestoppt, während er noch startet – etwa durch Create World direkt nach einer Änderung –, darf er jetzt fertig laden und die Welt speichern, statt nach einer Minute zwangsweise beendet zu werden. Langsam ladende Welten erhalten beim Stoppen außerdem mehr Zeit zum Speichern.',
     pl_PL:
-      'Serwery z modami aktualizują teraz przy starcie pobraną Javę (8, 17 lub 21) do najnowszej kompilacji Temurin, dzięki czemu wcześniej pobrana Java otrzymuje poprawki bezpieczeństwa, w tym poprawkę Java4Shell. Jeśli aktualizacji nie da się pobrać, serwer uruchamia się na już posiadanej Javie.',
+      'Ponowne uruchomienie lub zatrzymanie serwera, gdy jeszcze się uruchamia – na przykład przez wykonanie Create World tuż po zmianie – pozwala mu teraz dokończyć ładowanie i zapisać świat zamiast wymuszonego zakończenia po minucie. Wolno ładujące się światy mają też więcej czasu na zapis przy zatrzymaniu.',
     fr_FR:
-      'Les serveurs moddés mettent désormais à jour au démarrage le Java téléchargé (8, 17 ou 21) vers la dernière version de Temurin, afin qu’un Java téléchargé auparavant reçoive les correctifs de sécurité, y compris celui de Java4Shell. Si la mise à jour ne peut pas être téléchargée, le serveur démarre avec le Java dont il dispose déjà.',
+      'Redémarrer ou arrêter le serveur pendant son démarrage, par exemple en lançant Create World juste après une modification, lui permet désormais de terminer le chargement et d’enregistrer le monde au lieu d’être arrêté de force au bout d’une minute. Les mondes lents à charger disposent aussi de plus de temps pour s’enregistrer à l’arrêt.',
   },
   migrations: {
     up: async ({ effects }) => {},
