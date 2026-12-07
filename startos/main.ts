@@ -7,14 +7,12 @@ import {
   vanillaVersion,
 } from './fileModels/store.json'
 import { i18n } from './i18n'
+import { ServerLogMonitor } from './logMonitor'
 import { removeTrackedMods } from './modpacks'
 import { sdk } from './sdk'
+import { describeServer, readServerStatus } from './serverStatus'
 import {
-  checkServerReady,
-  describeServer,
-  readServerStatus,
-} from './serverStatus'
-import {
+  gamePort,
   rconPort,
   webAdminPort,
   webAdminProxyPort,
@@ -207,6 +205,19 @@ export const main = sdk.setupMain(async ({ effects }) => {
     await rm(sdk.volumes.main.subpath('modpack.mrpack'), { force: true })
   }
 
+  const logs = new ServerLogMonitor(
+    isModpack
+      ? modpackHealthGracePeriod
+      : isModded
+        ? moddedHealthGracePeriod
+        : minecraftHealthGracePeriod,
+  )
+  const checkMinecraftPort = (port: number, errorMessage: string) =>
+    sdk.healthCheck.checkPortListening(effects, port, {
+      errorMessage,
+      successMessage: i18n('Minecraft server is ready'),
+    })
+
   return sdk.Daemons.of(effects)
     .addOneshot('ensure-jre', () =>
       jre
@@ -229,22 +240,33 @@ export const main = sdk.setupMain(async ({ effects }) => {
       exec: {
         command: sdk.useEntrypoint(),
         env: minecraftEnv,
+        onStdout: logs.onStdout,
+        onStderr: logs.onStderr,
       },
       ready: {
         display: i18n('Minecraft Server'),
-        gracePeriod: isModpack
-          ? modpackHealthGracePeriod
-          : isModded
-            ? moddedHealthGracePeriod
-            : minecraftHealthGracePeriod,
+        // SDK grace masks explicit startup failures.
+        gracePeriod: 0,
         fn: async () => {
-          const ready = await checkServerReady(effects)
-          if (ready.result !== 'success') return ready
-
-          return {
-            ...ready,
-            message: describeServer(await readServerStatus(store)),
+          const attempt = logs.boot
+          const notReady = i18n('Minecraft server is not ready')
+          const gameStatus = await checkMinecraftPort(gamePort, notReady)
+          if (gameStatus.result !== 'success') {
+            return logs.boot.unavailable(gameStatus.message ?? notReady)
           }
+
+          const waitingForRcon = i18n(
+            'Minecraft server is ready, waiting for RCON',
+          )
+          const rconStatus = await checkMinecraftPort(rconPort, waitingForRcon)
+          if (rconStatus.result !== 'success') {
+            return logs.boot.unavailable(rconStatus.message ?? waitingForRcon)
+          }
+
+          const status = await readServerStatus(store)
+          if (attempt !== logs.boot) return logs.boot.unavailable(notReady)
+          attempt.markReady()
+          return { result: 'success', message: describeServer(status) }
         },
       },
       requires: jre ? ['ensure-jre'] : [],
@@ -296,5 +318,26 @@ export const main = sdk.setupMain(async ({ effects }) => {
           }),
       },
       requires: ['rcon-admin'],
+    })
+    .addHealthCheck('log-health', {
+      ready: {
+        display: i18n('Log Health'),
+        trigger: sdk.trigger.statusTrigger(30_000, {
+          failure: 15_000,
+          loading: 15_000,
+        }),
+        fn: async () => {
+          await logs.deliverNotices((message, data) =>
+            sdk.notification.create(effects, {
+              level: 'error',
+              title: i18n('Minecraft server problem'),
+              message,
+              data,
+            }),
+          )
+          return logs.health()
+        },
+      },
+      requires: [],
     })
 })

@@ -227,23 +227,36 @@ One, raised at install.
 
 ## Health Checks
 
-Three checks, one per daemon.
+Four checks: one per daemon, plus Log Health.
 
 | Check              | Displayed as           | Method                                  | Grace                          |
 | ------------------ | ---------------------- | --------------------------------------- | ------------------------------ |
 | `minecraft-server` | "Minecraft Server"     | Game port listening, **then** RCON port | 30s; 300s modded; 900s modpack |
 | `rcon-admin`       | "RCON Web Admin"       | The console's port is listening         | —                              |
 | `rcon-proxy`       | "RCON Web Admin Proxy" | The proxy's port is listening           | —                              |
+| `log-health`       | "Log Health"           | Patterns in the server's output         | —                              |
 
 **The server's check is two-stage on purpose.** The game port opens before RCON does, and everything this package does administratively goes over RCON — so the check reports "waiting for RCON" in the window where players could connect but the console and the world actions could not.
 
 **When it passes, its message names the loader, Minecraft version, loader build and Java.** `startos/serverStatus.ts` reads the active loader's installer manifest; for modpacks, it uses `TYPE` from `.install-modrinth.env` to identify that loader. It omits missing installed versions instead of reporting the requested values as installed. The mod count is the number of configured projects, not a count of installed jars.
 
+**While it is starting, the check shows the latest milestone**, read from the server's output by `startos/logMonitor.ts`: preparing server files, installing the loader or modpack, launching Java, loading N mods, starting Minecraft X, loading the world, preparing the spawn area, and waiting for RCON. The image's `[init] Image info:` header starts a fresh grace period and clears the previous boot's milestones. During that period the check reports `starting` until both ports listen. A recognized crash or out-of-memory line before readiness can fail the check during grace. If the ports are unavailable after grace or after the server reached readiness, the check reports failure instead of stale progress.
+
 The modded grace period is ten times the vanilla one because a modded first start downloads a loader and a mod set before it listens at all. A modpack's is longer again: a first install also downloads and verifies every jar in the pack, and a large pack over a home connection outruns the modded allowance.
 
 **The `ensure-jre` oneshot has no check of its own.** While a Java is downloading, "Minecraft Server" reports _waiting_. If the update fails, the service logs the failure and starts on the cached runtime if one is available. Without a cache, the oneshot retries and the server waits for the selected Java.
 
-None of the three says anything about the world: lag, a corrupt chunk, or a mod failing to load all show three green checks and an error in the server logs.
+**Log Health** covers what a port check cannot see. It scans the same output, keeps 15 minutes of history, and is polled every 30 s (15 s while it is not green):
+
+| Category | Matches                                                                                                                                                                                                                                         | Result                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Crash    | "Encountered an unexpected exception", tick-loop exception, crash report saved, watchdog "Considering it to be crashed", failed start, datapack load failure, Fabric/NeoForge mod-loading failure, mc-server-runner "Took too long, so killing" | red on 1                                                            |
+| Memory   | `java.lang.OutOfMemoryError`, `Cannot allocate memory`                                                                                                                                                                                          | red on 1                                                            |
+| Disk     | no space left, read-only file system, failed chunk/level/player save or read, truncated region                                                                                                                                                  | red on 1                                                            |
+| Errors   | any other `/ERROR]` or mc-server-runner `ERROR` line                                                                                                                                                                                            | yellow on 5, red on 20 in 15 min                                    |
+| Lag      | "Can't keep up!"                                                                                                                                                                                                                                | yellow on 3 in 5 min (one huge lag after a host suspend is ignored) |
+
+Yellow is reported as `loading`, matching the Start9-Community nimbus and nethermind packages. Log Health displays the highest-priority recent problem. Crash, memory and disk independently raise one StartOS notification per category per service run. Each notification keeps the first matching line and context from that boot (up to 20 lines before and 40 after, capped at 8 KB). Delivery starts at least 5 s after that line to allow part of the stack trace to arrive. Failed deliveries retry without losing their context. Recognized chat, `/say`, `/me` and RCON `say` entries are skipped. Known noise is ignored: NeoForge's KQueue appender exception, "uses unexpected schema", "Advanced terminal features", "Missing data pack mod_data", and Mojang services being unreachable. `/WARN]` lines are counted and shown on a green check. Counts use one-second buckets. A daemon retry preserves history and pending notifications; a full service restart clears both.
 
 ## Backups and Restore
 
@@ -326,4 +339,5 @@ health_checks:
   - minecraft-server # game then RCON; 30s vanilla / 300s NeoForge or Fabric / 900s modpack
   - rcon-admin
   - rcon-proxy
+  - log-health # 15 min for crash, memory, disk and errors; 5 min for lag
 ```
