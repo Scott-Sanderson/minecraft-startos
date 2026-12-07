@@ -40,7 +40,9 @@ const neoforgeVersions = async (): Promise<string[]> => {
     const mc = neoforgeMinecraftVersion(build)
     if (mc) versions.add(mc)
   }
-  return [...versions].sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
+  return [...versions].sort((a, b) =>
+    b.localeCompare(a, 'en', { numeric: true }),
+  )
 }
 
 // The release list does not restrict manual entry.

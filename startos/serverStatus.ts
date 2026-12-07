@@ -92,8 +92,8 @@ const isPinned = (loader: StandaloneModLoader, version?: string): boolean => {
   const selector = version?.trim().toLowerCase()
   return Boolean(
     selector &&
-      selector !== 'latest' &&
-      !(loader === 'neoforge' && selector === 'beta'),
+    selector !== 'latest' &&
+    !(loader === 'neoforge' && selector === 'beta'),
   )
 }
 

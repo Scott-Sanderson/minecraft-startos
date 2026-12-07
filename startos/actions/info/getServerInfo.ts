@@ -14,7 +14,9 @@ import { actionRow } from '../../utils'
 const serverRows = (status: ServerStatus) => {
   const rows = [actionRow(i18n('Mod Loader'), loaderName(status.modLoader))]
   if (status.modLoader === 'modpack') {
-    rows.push(actionRow(i18n('Modpack'), status.pack.name ?? i18n('Unavailable')))
+    rows.push(
+      actionRow(i18n('Modpack'), status.pack.name ?? i18n('Unavailable')),
+    )
     if (status.pack.loader) {
       rows.push(actionRow(i18n('Pack Loader'), loaderName(status.pack.loader)))
     }
@@ -76,7 +78,9 @@ export const getServerInfo = sdk.Action.withoutInput(
 
     const ready = await checkServerReady(effects)
     const engineRows =
-      ready.result === 'success' ? serverRows(await readServerStatus(store)) : []
+      ready.result === 'success'
+        ? serverRows(await readServerStatus(store))
+        : []
     return {
       version: '1',
       title: i18n('Server Configuration'),
