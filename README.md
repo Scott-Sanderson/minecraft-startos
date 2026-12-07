@@ -55,7 +55,7 @@ Three images, and **the Java the server runs on is decided at start**.
 
 The package exposes no custom JVM-option setting, and the image regenerates `user_jvm_args.txt` on each `run.sh` launch. Modpack overrides can nevertheless replace `run.sh`: the helper extracts them before reusing an already-installed loader. A pack-supplied startup script can pass a later opposing flag or replace the environment. The mitigation does not rewrite pack startup scripts.
 
-The oneshot verifies the tarball's SHA-256 against the Adoptium API, keeps a runtime that is already in place, removes the emSign roots from that runtime's `cacerts` on every run, and retries with backoff if the download fails — a modded server whose Java cannot be fetched stays waiting on it rather than starting on the wrong one.
+On every start the oneshot asks Adoptium for the latest build of the selected Java line. It checks that build against `start9/jre/<version>/.adoptium-release` and downloads it if the marker differs or is missing. It verifies the archive's SHA-256 against the Adoptium API, unpacks it beside the installed runtime, and removes the emSign roots from the new `cacerts` before activation. If the refresh fails, it keeps the cached runtime. The oneshot checks the cached `cacerts` and removes those roots on starts without an update. If activation was interrupted after moving the old runtime aside, the next start restores it before checking Adoptium.
 
 The server image is built through the root `Dockerfile`, a temporary layer that upgrades Ubuntu's `ca-certificates` and removes the emSign roots from the bundled Java's `cacerts`; it comes out once upstream ships an image built on fixed stores. The server image and the `itzg/rcon` image the console's code is taken from are **pinned by digest**, so a rebuild produces the same bits rather than following a moving tag. The downloaded runtimes are not pinned: each is the latest GA build of its release line at download time.
 
@@ -77,7 +77,7 @@ One volume, holding the server's entire data directory.
 | `server.properties`     | Both         | The server configuration                                               |
 | `start9/store.json`     | Actions      | Memory, credentials, mod loader, Java, mods, and modpack configuration |
 | `start9/modpack.mrpack` | Actions      | An uploaded modpack, read by the image on start                        |
-| `start9/jre/<version>/` | `ensure-jre` | A downloaded Java runtime, kept for reuse                              |
+| `start9/jre/<version>/` | `ensure-jre` | A downloaded Java runtime, replaced when Adoptium has a newer build    |
 | `rcon-db/`              | The console  | Its own settings and widgets                                           |
 | `mods/`                 | The image    | Mods downloaded for a modded server, or installed from a pack          |
 | `modpack.mrpack`        | The image    | Its cache of a modpack fetched by URL; removed on Force Re-sync        |
@@ -238,7 +238,7 @@ Three checks, one per daemon.
 
 The modded grace period is ten times the vanilla one because a modded first start downloads a loader and a mod set before it listens at all. A modpack's is longer again: a first install also downloads and verifies every jar in the pack, and a large pack over a home connection outruns the modded allowance.
 
-**The `ensure-jre` oneshot has no check of its own.** While a Java is downloading, "Minecraft Server" reports _waiting_; if the download fails, it stays there and the script's error is in the service logs. The oneshot retries on its own, so restoring internet is enough.
+**The `ensure-jre` oneshot has no check of its own.** While a Java is downloading, "Minecraft Server" reports _waiting_. If the update fails, the service logs the failure and starts on the cached runtime if one is available. Without a cache, the oneshot retries and the server waits for the selected Java.
 
 None of the three says anything about the world: lag, a corrupt chunk, or a mod failing to load all show three green checks and an error in the server logs.
 
@@ -263,7 +263,7 @@ A restored instance comes back with the same worlds, console and RCON passwords,
 7. **Individual mods come from Modrinth only**, by project slug. A whole pack can be uploaded as a `.mrpack`, which is the way to bring in a mod from anywhere else.
 8. **Backups of a running server depend on RCON**; a failed flush aborts the backup by design.
 9. **`server.properties` is managed by the package.** The image's own environment-variable generation is disabled, so settings not exposed by an action must be edited in the file.
-10. **A downloaded Java is the latest build of its line at download time**, and is kept until the volume is deleted; there is no action to refresh or remove one.
+10. **A cached Java may be out of date while an update is unavailable.** The server checks again on the next start; there is no action to refresh or remove a runtime.
 
 ---
 
