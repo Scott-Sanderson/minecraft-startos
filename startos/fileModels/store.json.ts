@@ -13,10 +13,15 @@ export const modLoaderSchema = z.enum([
 ])
 export type ModLoader = z.infer<typeof modLoaderSchema>
 export const defaultModLoader: ModLoader = 'vanilla'
-export const defaultModMinecraftVersion = '1.21.8'
 
 export const javaVersionSchema = z.enum(['java25', 'java21', 'java17', 'java8'])
 export type JavaVersion = z.infer<typeof javaVersionSchema>
+
+// The Minecraft release vanilla runs, and the Java the server image bundles
+// for it. Bump both with the image (see UPDATING.md).
+export const vanillaVersion = '26.3'
+export const bundledJavaVersion: JavaVersion = 'java25'
+
 export const defaultJavaVersion: JavaVersion = 'java21'
 
 // A mod is a Modrinth project slug plus an optional version — a version
@@ -68,7 +73,8 @@ const storeConfigSchema = z.looseObject({
   // actions/setup/modLoader.ts and main.ts.
   modLoader: modLoaderSchema.catch(defaultModLoader),
   javaVersion: javaVersionSchema.catch(defaultJavaVersion),
-  modMinecraftVersion: z.string().catch(defaultModMinecraftVersion),
+  // Store recovery must not follow the form's Minecraft default.
+  modMinecraftVersion: z.string().catch('1.21.8'),
   loaderVersion: z.string().optional().catch(undefined),
   mods: z.array(modEntrySchema).catch([]),
   modpack: modpackSchema,

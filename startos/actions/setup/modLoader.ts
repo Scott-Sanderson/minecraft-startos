@@ -2,12 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { type T } from '@start9labs/start-sdk'
 import {
+  bundledJavaVersion,
   defaultJavaVersion,
   defaultModLoader,
-  defaultModMinecraftVersion,
   storeJson,
   type StoreConfig,
   uploadedModpackPath,
+  vanillaVersion,
 } from '../../fileModels/store.json'
 import { i18n } from '../../i18n'
 import { maximumUploadBytes, replaceUploadedModpack } from '../../modpacks'
@@ -49,19 +50,20 @@ type VersionValue =
   | { selection: 'alpha'; value: {} }
   | { selection: 'pinned'; value: { version: string } }
 
-const javaVersionField = Value.union({
-  name: i18n('Java Version'),
-  description: i18n(
-    'The Java the server runs on. Pick the one the loader or pack was built for; any but Java 25 downloads on first start.\n- Java 25: built into the server\n- Java 21: NeoForge and current Fabric\n- Java 17: loaders for Minecraft 1.17 to 1.20\n- Java 8: older packs, such as Forge 1.12.2',
-  ),
-  default: defaultJavaVersion,
-  variants: Variants.of({
-    java25: { name: i18n('Java 25'), spec: InputSpec.of({}) },
-    java21: { name: i18n('Java 21'), spec: InputSpec.of({}) },
-    java17: { name: i18n('Java 17'), spec: InputSpec.of({}) },
-    java8: { name: i18n('Java 8'), spec: InputSpec.of({}) },
-  }),
-})
+const javaVersionField = (defaultJava: StoreConfig['javaVersion']) =>
+  Value.union({
+    name: i18n('Java Version'),
+    description: i18n(
+      'The Java the server runs on. Pick the one the loader or pack was built for; any but Java 25 downloads on first start.\n- Java 25: built into the server; Minecraft 26.x and its loaders\n- Java 21: loaders for Minecraft 1.20.5 to 1.21.x\n- Java 17: loaders for Minecraft 1.17 to 1.20.4\n- Java 8: older packs, such as Forge 1.12.2',
+    ),
+    default: defaultJava,
+    variants: Variants.of({
+      java25: { name: i18n('Java 25'), spec: InputSpec.of({}) },
+      java21: { name: i18n('Java 21'), spec: InputSpec.of({}) },
+      java17: { name: i18n('Java 17'), spec: InputSpec.of({}) },
+      java8: { name: i18n('Java 8'), spec: InputSpec.of({}) },
+    }),
+  })
 
 const maximumExclusionsBytes = 64 * 1024
 const maximumExclusionsCharacters = 64 * 1024
@@ -114,8 +116,8 @@ const moddedSpec = (loader: 'neoforge' | 'fabric') =>
         'Minecraft version for the modded server. It must be supported by the loader, the mods, and the chosen Java. Every client must run this version.',
       ),
       required: true,
-      default: defaultModMinecraftVersion,
-      placeholder: '1.21.8',
+      default: vanillaVersion,
+      placeholder: vanillaVersion,
       masked: false,
     }),
     loaderVersion: Value.text({
@@ -126,17 +128,17 @@ const moddedSpec = (loader: 'neoforge' | 'fabric') =>
       description:
         loader === 'neoforge'
           ? i18n(
-              'Optional. The NeoForge build to install, e.g. "21.8.54". It must be a build for the Minecraft version above. Leave empty to install the newest build for that version, re-checked on every start. NeoForge refuses clients on a different build, so pin it once players are set up.',
+              'Optional. Enter a NeoForge build for the Minecraft version above. Leave empty to install the newest build for that version, re-checked on every start. NeoForge refuses clients on a different build, so pin it once players are set up.',
             )
           : i18n(
-              'Optional. The Fabric Loader build to install, e.g. "0.19.5". Leave empty to install the newest build, re-checked on every start. Pin it to keep the server on one build across restarts.',
+              'Optional. Leave empty to install the newest build, re-checked on every start. Pin it to keep the server on one build across restarts.',
             ),
       required: false,
       default: null,
-      placeholder: loader === 'neoforge' ? '21.8.54' : '0.19.5',
+      placeholder: loader === 'neoforge' ? '26.3.0.119' : '0.20.1',
       masked: false,
     }),
-    javaVersion: javaVersionField,
+    javaVersion: javaVersionField(bundledJavaVersion),
     mods: Value.list(
       List.obj(
         {
@@ -155,7 +157,7 @@ const moddedSpec = (loader: 'neoforge' | 'fabric') =>
               ),
               required: true,
               default: null,
-              placeholder: 'giants-of-the-cretaceous',
+              placeholder: 'lithium',
               masked: false,
             }),
             version: versionField,
@@ -212,7 +214,7 @@ const inputSpec = async ({ effects }: { effects: T.Effects }) => {
         },
       }),
     }),
-    javaVersion: javaVersionField,
+    javaVersion: javaVersionField(defaultJavaVersion),
     forceResync: Value.toggle({
       name: i18n('Force Re-sync'),
       description: i18n(
