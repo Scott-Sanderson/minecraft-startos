@@ -108,7 +108,12 @@ const hasBuild = async (
   const url = new URL(
     `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version`,
   )
-  url.searchParams.set('loaders', JSON.stringify([loader]))
+  // Many NeoForge 1.20.1 mods are tagged forge; err towards allowing them.
+  const loaders =
+    loader === 'neoforge' && minecraftVersion === '1.20.1'
+      ? ['neoforge', 'forge']
+      : [loader]
+  url.searchParams.set('loaders', JSON.stringify(loaders))
   url.searchParams.set('game_versions', JSON.stringify([minecraftVersion]))
   try {
     const res = await fetch(url, {
