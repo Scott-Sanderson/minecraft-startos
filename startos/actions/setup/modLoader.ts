@@ -168,7 +168,7 @@ const popularModsField = (
     name: i18n('Popular Mods'),
     description: mods
       ? i18n(
-          'The most-downloaded server mods on Modrinth for ${loader} on Minecraft ${version}. Mods marked "players install too" must also be installed on every client; "players can add it" ones work without it on the client and give extras to players who add it. Libraries are left out, as they download with the mods that need them. The list is for the Minecraft version already saved: after changing the version, save and reopen this action to refresh it.',
+          'The most-downloaded server mods on Modrinth for ${loader} on Minecraft ${version}. Mods marked "players install too" must also be installed on every client; mods marked "players can add it" work without a client install, and players who add them get extras. Libraries are left out, as they download with the mods that need them. The list is for the Minecraft version already saved: after changing the version, save and reopen this action to refresh it.',
           { loader: loaderLabel(loader), version: minecraftVersion },
         )
       : i18n(
