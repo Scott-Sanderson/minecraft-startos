@@ -7,10 +7,16 @@ import {
   vanillaVersion,
 } from './fileModels/store.json'
 import { i18n } from './i18n'
+import { ServerLogMonitor } from './logMonitor'
 import { removeTrackedMods } from './modpacks'
 import { sdk } from './sdk'
 import {
-  gamePort,
+  checkServerReady,
+  describeServer,
+  readServerStatus,
+} from './serverStatus'
+import {
+  minecraftDaemonId,
   rconPort,
   webAdminPort,
   webAdminProxyPort,
@@ -26,6 +32,8 @@ const minecraftHealthGracePeriod = 30_000
 // opens, so it needs a much longer grace before health failures count.
 const moddedHealthGracePeriod = 300_000
 const modpackHealthGracePeriod = 900_000
+// Leaves time for the RCON retry window and the runner's STOP_DURATION.
+const minecraftSigtermTimeout = 180_000
 
 const proxyConfig = ({
   proxyPort,
@@ -148,12 +156,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
     }[store.modLoader],
     INIT_MEMORY: store.memory.initial,
     MAX_MEMORY: store.memory.maximum,
-    // Hand the image our managed RCON password so mc-server-runner can stop the
-    // server over RCON on restart. Without it, RCON stop fails auth; vanilla
-    // falls back to writing `stop` to the console, but modded servers run under
-    // a run.sh wrapper where that also fails, so the JVM is SIGKILLed after the
-    // termination grace instead of saving and exiting cleanly.
     RCON_PASSWORD: props['rcon.password'],
+    SERVER_RUNNER: '/start9/graceful-start.sh',
     // We manage server.properties directly via the serverProperties
     // FileHelper; tell the image not to regenerate it from env vars.
     SKIP_SERVER_PROPERTIES: 'TRUE',
@@ -203,6 +207,14 @@ export const main = sdk.setupMain(async ({ effects }) => {
     await rm(sdk.volumes.main.subpath('modpack.mrpack'), { force: true })
   }
 
+  const logs = new ServerLogMonitor(
+    isModpack
+      ? modpackHealthGracePeriod
+      : isModded
+        ? moddedHealthGracePeriod
+        : minecraftHealthGracePeriod,
+  )
+
   return sdk.Daemons.of(effects)
     .addOneshot('ensure-jre', () =>
       jre
@@ -220,37 +232,31 @@ export const main = sdk.setupMain(async ({ effects }) => {
           }
         : null,
     )
-    .addDaemon('minecraft-server', {
+    .addDaemon(minecraftDaemonId, {
       subcontainer: minecraftSub,
       exec: {
         command: sdk.useEntrypoint(),
         env: minecraftEnv,
+        onStdout: logs.onStdout,
+        onStderr: logs.onStderr,
+        sigtermTimeout: minecraftSigtermTimeout,
       },
       ready: {
         display: i18n('Minecraft Server'),
-        gracePeriod: isModpack
-          ? modpackHealthGracePeriod
-          : isModded
-            ? moddedHealthGracePeriod
-            : minecraftHealthGracePeriod,
+        // SDK grace masks explicit startup failures.
+        gracePeriod: 0,
         fn: async () => {
-          const minecraftStatus = await sdk.healthCheck.checkPortListening(
-            effects,
-            gamePort,
-            {
-              successMessage: i18n('Minecraft server is ready'),
-              errorMessage: i18n('Minecraft server is not ready'),
-            },
-          )
-
-          if (minecraftStatus.result !== 'success') {
-            return minecraftStatus
+          const attempt = logs.boot
+          const ready = await checkServerReady(effects)
+          if (ready.result !== 'success') {
+            return logs.boot.unavailable(ready.message)
           }
 
-          return sdk.healthCheck.checkPortListening(effects, rconPort, {
-            successMessage: i18n('Minecraft server is ready'),
-            errorMessage: i18n('Minecraft server is ready, waiting for RCON'),
-          })
+          attempt.markReady()
+          const status = await readServerStatus(store)
+          return attempt === logs.boot
+            ? { ...ready, message: describeServer(status) }
+            : logs.boot.unavailable()
         },
       },
       requires: jre ? ['ensure-jre'] : [],
@@ -286,7 +292,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             errorMessage: i18n('Web admin is not ready'),
           }),
       },
-      requires: ['minecraft-server'],
+      requires: [minecraftDaemonId],
     })
     .addDaemon('rcon-proxy', {
       subcontainer: rconProxySub,
@@ -302,5 +308,26 @@ export const main = sdk.setupMain(async ({ effects }) => {
           }),
       },
       requires: ['rcon-admin'],
+    })
+    .addHealthCheck('log-health', {
+      ready: {
+        display: i18n('Log Health'),
+        trigger: sdk.trigger.statusTrigger(30_000, {
+          failure: 15_000,
+          loading: 15_000,
+        }),
+        fn: async () => {
+          await logs.deliverNotices((message, data) =>
+            sdk.notification.create(effects, {
+              level: 'error',
+              title: i18n('Minecraft server problem'),
+              message,
+              data,
+            }),
+          )
+          return logs.health()
+        },
+      },
+      requires: [],
     })
 })

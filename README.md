@@ -155,8 +155,9 @@ The gameplay settings and the memory allocation.
 Vanilla, NeoForge, or Fabric with the Minecraft version, an optional loader build, the Java, and the mod list for the modded options — or a Modrinth modpack, which brings its own Minecraft version, loader build, mods, configs and overrides, and takes the Java it should run on.
 
 - **What it changes:** the loader, the version, the loader build, the Java, and the mods in the store — and through them the Java the server runs on. For a modpack: the pack's source (a slug, a project or version URL, a direct `.mrpack` URL, or an uploaded file), the Java, whether to force a re-sync, and files to exclude.
-- **Java Version is offered for every modded option, never for vanilla.** NeoForge and Fabric default to the vanilla Minecraft release on the bundled Java 25, which Minecraft 26.x and its loaders need; a modpack defaults to Java 21, which runs 1.20.5–1.21.x packs. Java 17 covers the 1.17–1.20.4 loaders; Java 8 covers packs built for it, such as Forge 1.12.2. Both defaults are form defaults only: an existing server keeps its stored version and Java. The first start on a Java other than the bundled one downloads it.
-- **The loader build floats unless pinned.** With NeoForge Version or Fabric Loader Version empty, the image installs the newest loader build for the Minecraft version and re-resolves it on every start, so a restart after an upstream release moves the server onto the new build. A pinned build is passed as `NEOFORGE_VERSION` or `FABRIC_LOADER_VERSION` and is installed until it is changed; a build that does not exist for the Minecraft version fails the start, which the server log names. NeoForge refuses a client on a different build than the server; Fabric does not check.
+- **Minecraft Version suggests stable releases.** The form reads Fabric's stable entries from `meta.fabricmc.net/v2/versions/game` and maps NeoForge release builds from `maven.neoforged.net` to Minecraft versions. The NeoForge list also includes the pinned image's legacy release from `net.neoforged:forge`. The form prefills saved versions in **Enter a version** independently of the catalog. An unconfigured loader also starts in manual mode if its default is absent or the lookup fails or times out after 5 s. The image validates manually entered versions at startup; the list does not guarantee compatible mods or Java.
+- **Java Version is offered for every modded option, never for vanilla.** NeoForge and Fabric default to the newest Minecraft release both loaders have a stable build for, on the bundled Java 25, which Minecraft 26.x and its loaders need; a modpack defaults to Java 21, which runs 1.20.5–1.21.x packs. Java 17 covers the 1.17–1.20.4 loaders; Java 8 covers packs built for it, such as Forge 1.12.2. Both defaults are form defaults only: an existing server keeps its stored version and Java. The first start on a Java other than the bundled one downloads it.
+- **The loader build floats unless pinned to an exact build.** With either loader's version empty or `latest`, the image resolves the newest release on each start. NeoForge's `beta` selector floats on the beta channel. The package passes the value as `NEOFORGE_VERSION` or `FABRIC_LOADER_VERSION`. Check the installed Minecraft version and build after pinning: NeoForge may resolve the Minecraft version from the build rather than from the requested Minecraft version. NeoForge refuses clients on a different build; Fabric does not check.
 - **Cost:** the service restarts, downloading a Java it has not used before, and, for a modded start, re-downloads mods; a modpack start installs the pack.
 - **Repeat safety:** idempotent, pre-filled. Mods are Modrinth project slugs, each optionally pinned to a version or a release channel; required dependencies are pulled automatically. An uploaded pack re-opens on the upload variant with the file empty, meaning "keep it", so the options can be changed without uploading again.
 - **An uploaded pack is stored on the volume** at `start9/modpack.mrpack`. The form prepares a distinct volume-relative upload with the existing 512 MiB limit; the action validates the root `modrinth.index.json` before replacing the active pack. A validation or staging failure preserves the previous upload, and a SHA-256 identity in `store.json` restarts the service only when the uploaded bytes change. The accepted pack retains private permissions and takes the volume owner's UID/GID, keeping it readable when the image skips its already-owned-volume chown. The handler removes its received staging file after processing. Completed uploads whose action never runs can remain as `.modpack-upload-*.mrpack` files on the volume.
@@ -208,7 +209,7 @@ Permanently deletes a world directory.
 
 #### Get Server Info
 
-Reports the configured settings and the console username. Requires the service to be running.
+Reports gameplay settings and the console username. The Minecraft Server row repeats the status published on the Dashboard, including installed versions when ready. The configured mod list comes from the saved Mod Loader settings and does not include automatically resolved dependencies.
 
 #### Get Live Server Stats
 
@@ -226,21 +227,38 @@ One, raised at install.
 
 ## Health Checks
 
-Three checks, one per daemon.
+Four checks: one per daemon, plus Log Health.
 
 | Check              | Displayed as           | Method                                  | Grace                          |
 | ------------------ | ---------------------- | --------------------------------------- | ------------------------------ |
 | `minecraft-server` | "Minecraft Server"     | Game port listening, **then** RCON port | 30s; 300s modded; 900s modpack |
 | `rcon-admin`       | "RCON Web Admin"       | The console's port is listening         | —                              |
 | `rcon-proxy`       | "RCON Web Admin Proxy" | The proxy's port is listening           | —                              |
+| `log-health`       | "Log Health"           | Patterns in the server's output         | —                              |
 
 **The server's check is two-stage on purpose.** The game port opens before RCON does, and everything this package does administratively goes over RCON — so the check reports "waiting for RCON" in the window where players could connect but the console and the world actions could not.
+
+**When it passes, its message names the loader, Minecraft version, loader build and Java.** For NeoForge and Fabric, it also says whether the build is pinned or floating. `startos/serverStatus.ts` reads the active loader's installer manifest; for modpacks, it uses `TYPE` from `.install-modrinth.env` to identify that loader. It omits missing installed versions instead of reporting the requested values as installed. The mod count is the number of projects configured at launch, not a count of installed jars.
+
+**While it is starting, the check shows the latest milestone**, read from the server's output by `startos/logMonitor.ts`: preparing server files, installing the loader or modpack, launching Java, loading N mods, starting Minecraft X, loading the world, preparing the spawn area, and waiting for RCON. The image's `[init] Image info:` header starts a fresh grace period and clears the previous boot's milestones. During that period the check reports `starting` until both ports listen. A recognized crash or out-of-memory line before readiness can fail the check during grace. If the ports are unavailable after grace or after the server reached readiness, the check reports failure instead of stale progress.
 
 The modded grace period is ten times the vanilla one because a modded first start downloads a loader and a mod set before it listens at all. A modpack's is longer again: a first install also downloads and verifies every jar in the pack, and a large pack over a home connection outruns the modded allowance.
 
 **The `ensure-jre` oneshot has no check of its own.** While a Java is downloading, "Minecraft Server" reports _waiting_. If the update fails, the service logs the failure and starts on the cached runtime if one is available. Without a cache, the oneshot retries and the server waits for the selected Java.
 
-None of the three says anything about the world: lag, a corrupt chunk, or a mod failing to load all show three green checks and an error in the server logs.
+**Log Health** covers what a port check cannot see. It scans the same output, keeps 15 minutes of history, and is polled every 30 s (15 s while it is not green):
+
+| Category | Matches                                                                                                                                                                                                                                         | Result                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Crash    | "Encountered an unexpected exception", tick-loop exception, crash report saved, watchdog "Considering it to be crashed", failed start, datapack load failure, Fabric/NeoForge mod-loading failure, mc-server-runner "Took too long, so killing" | red on 1                                                            |
+| Memory   | `java.lang.OutOfMemoryError`, `Cannot allocate memory`                                                                                                                                                                                          | red on 1                                                            |
+| Disk     | no space left, read-only file system, failed chunk/level/player save or read, truncated region                                                                                                                                                  | red on 1                                                            |
+| Errors   | any other `/ERROR]` or mc-server-runner `ERROR` line                                                                                                                                                                                            | yellow on 5, red on 20 in 15 min                                    |
+| Lag      | "Can't keep up!"                                                                                                                                                                                                                                | yellow on 3 in 5 min (one huge lag after a host suspend is ignored) |
+
+Yellow is reported as `loading`, matching the Start9-Community nimbus and nethermind packages. Log Health displays the highest-priority recent problem. Crash, memory and disk independently raise one StartOS notification per category per service run. Each notification keeps the first matching line and nearby log output (up to 20 lines before and 40 after). The entire details text, including headings, is capped at 8 KB. Delivery starts at least 5 s after that line to allow part of the stack trace to arrive. Failed deliveries retry without losing their context. Recognized chat, `/say`, `/me` and RCON `say` entries are skipped. Known noise is ignored: NeoForge's KQueue appender exception, "uses unexpected schema", "Advanced terminal features", "Missing data pack mod_data", and Mojang services being unreachable. `/WARN]` lines are counted and shown on a green check. Counts use one-second buckets. A daemon retry preserves history and pending notifications; a full service restart clears both.
+
+**A stop during world loading waits for RCON.** The stock entrypoint handles setup and downloads before invoking `assets/graceful-start.sh` through `SERVER_RUNNER`. The script runs `mc-server-runner` in a separate session and intercepts SIGTERM. It retries `rcon-cli stop` until it gets a reply, with a 3 s timeout per attempt and a 2 s pause between attempts, then waits for the server to save and exit. After about 100 s without a reply it hands SIGTERM to the runner for a best-effort stop. The runner's 60 s `STOP_DURATION` starts only after its stop attempt returns; StartOS enforces the final 180 s limit.
 
 ## Backups and Restore
 
@@ -323,4 +341,5 @@ health_checks:
   - minecraft-server # game then RCON; 30s vanilla / 300s NeoForge or Fabric / 900s modpack
   - rcon-admin
   - rcon-proxy
+  - log-health # 15 min for crash, memory, disk and errors; 5 min for lag
 ```

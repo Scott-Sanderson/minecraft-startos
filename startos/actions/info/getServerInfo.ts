@@ -2,6 +2,7 @@ import { serverProperties } from '../../fileModels/server.properties'
 import { storeJson } from '../../fileModels/store.json'
 import { i18n } from '../../i18n'
 import { sdk } from '../../sdk'
+import { actionRow, minecraftDaemonId } from '../../utils'
 
 export const getServerInfo = sdk.Action.withoutInput(
   'get-server-info',
@@ -13,7 +14,7 @@ export const getServerInfo = sdk.Action.withoutInput(
     group: i18n('Info'),
     visibility: 'enabled',
   }),
-  async () => {
+  async ({ effects }) => {
     const props = await serverProperties.read().once()
     const store = await storeJson.read().once()
 
@@ -26,6 +27,17 @@ export const getServerInfo = sdk.Action.withoutInput(
       }
     }
 
+    const status = await sdk.getStatus(effects).once()
+    const serverCheck = status?.health[minecraftDaemonId]
+    const mods =
+      store.modLoader === 'neoforge' || store.modLoader === 'fabric'
+        ? store.mods
+            .map(({ slug, version }) =>
+              version ? `${slug} (${version})` : slug,
+            )
+            .join(', ')
+        : null
+
     return {
       version: '1',
       title: i18n('Server Configuration'),
@@ -33,77 +45,43 @@ export const getServerInfo = sdk.Action.withoutInput(
       result: {
         type: 'group',
         value: [
+          actionRow(
+            i18n('Minecraft Server'),
+            serverCheck?.message ?? i18n('Minecraft server is not ready'),
+          ),
+          ...(mods === null
+            ? []
+            : [
+                actionRow(
+                  i18n('Configured Mods'),
+                  mods || i18n('None'),
+                  i18n('From the saved Mod Loader settings.'),
+                ),
+              ]),
+          actionRow(i18n('Game Mode'), props.gamemode),
+          actionRow(i18n('Difficulty'), props.difficulty),
+          actionRow(
+            i18n('Memory Allocation'),
+            i18n('${initial} to ${maximum}', {
+              initial: store.memory.initial,
+              maximum: store.memory.maximum,
+            }),
+          ),
+          actionRow(i18n('Message of the Day'), props.motd),
+          actionRow(i18n('Max Players'), props['max-players'].toString()),
+          actionRow(
+            i18n('Whitelist Enabled'),
+            props['white-list'] ? i18n('Yes') : i18n('No'),
+          ),
           {
-            name: i18n('Game Mode'),
-            description: null,
-            type: 'single' as const,
-            value: props.gamemode,
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Difficulty'),
-            description: null,
-            type: 'single' as const,
-            value: props.difficulty,
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Memory Allocation'),
-            description: null,
-            type: 'single' as const,
-            value: `${store.memory.initial} to ${store.memory.maximum}`,
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Message of the Day'),
-            description: null,
-            type: 'single' as const,
-            value: props.motd,
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Max Players'),
-            description: null,
-            type: 'single' as const,
-            value: props['max-players'].toString(),
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Whitelist Enabled'),
-            description: null,
-            type: 'single' as const,
-            value: props['white-list'] ? i18n('Yes') : i18n('No'),
-            copyable: false,
-            qr: false,
-            launchable: false,
-            masked: false,
-          },
-          {
-            name: i18n('Username'),
-            description: i18n(
-              'Access the Web Admin UI through the "Web Admin" interface in StartOS.',
+            ...actionRow(
+              i18n('Username'),
+              store.webAdminUsername,
+              i18n(
+                'Access the Web Admin UI through the "Web Admin" interface in StartOS.',
+              ),
             ),
-            type: 'single' as const,
-            value: store.webAdminUsername,
             copyable: true,
-            qr: false,
-            launchable: false,
-            masked: false,
           },
         ],
       },
