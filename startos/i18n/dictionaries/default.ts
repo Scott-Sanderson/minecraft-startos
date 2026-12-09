@@ -307,6 +307,7 @@ const dict = {
   '${title} (players install too)': 544,
   '${title} (server only)': 545,
   '${title} (players can add it)': 546,
+  'Modrinth has no ${loader} build for Minecraft ${version} of: ${mods}. The server would not start. Remove them, choose another Minecraft version, or pin a version under Other Mods.': 547,
 } as const
 
 /**

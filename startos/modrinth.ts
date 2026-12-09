@@ -87,3 +87,63 @@ export const popularMods = (
   cache.set(key, { at: Date.now(), mods })
   return mods
 }
+
+const projectVersions = z.array(z.object({ version_type: z.string() }))
+
+const allowedTypes: Record<string, string[]> = {
+  release: ['release'],
+  beta: ['release', 'beta'],
+  alpha: ['release', 'beta', 'alpha'],
+}
+
+// Whether Modrinth has a build of the mod for this loader and Minecraft
+// version on the given channel. null when Modrinth can't answer, so a
+// save is not blocked by an outage.
+const hasBuild = async (
+  slug: string,
+  channel: 'release' | 'beta' | 'alpha',
+  loader: StandaloneModLoader,
+  minecraftVersion: string,
+): Promise<boolean | null> => {
+  const url = new URL(
+    `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version`,
+  )
+  url.searchParams.set('loaders', JSON.stringify([loader]))
+  url.searchParams.set('game_versions', JSON.stringify([minecraftVersion]))
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Start9Labs/minecraft-startos' },
+      signal: AbortSignal.timeout(lookupTimeoutMs),
+    })
+    if (res.status === 404) return false
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const versions = projectVersions.parse(await res.json())
+    return versions.some((v) => allowedTypes[channel].includes(v.version_type))
+  } catch (e) {
+    console.warn(`Could not check ${slug} on Modrinth:`, e)
+    return null
+  }
+}
+
+// The image refuses to start when any listed mod has no matching build,
+// so the server would restart forever. Pinned versions are the user's
+// call and are not checked.
+export const unavailableMods = async (
+  mods: { slug: string; version?: string }[],
+  loader: StandaloneModLoader,
+  minecraftVersion: string,
+): Promise<string[]> => {
+  const results = await Promise.all(
+    mods.map(async (mod) => {
+      const channel = !mod.version
+        ? 'release'
+        : mod.version === 'beta' || mod.version === 'alpha'
+          ? mod.version
+          : null
+      if (!channel) return null
+      const ok = await hasBuild(mod.slug, channel, loader, minecraftVersion)
+      return ok === false ? mod.slug : null
+    }),
+  )
+  return results.filter((slug): slug is string => slug !== null)
+}

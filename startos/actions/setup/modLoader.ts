@@ -13,7 +13,7 @@ import {
 import { i18n } from '../../i18n'
 import { supportedMinecraftVersions } from '../../minecraftVersions'
 import { maximumUploadBytes, replaceUploadedModpack } from '../../modpacks'
-import { type PopularMod, popularMods } from '../../popularMods'
+import { type PopularMod, popularMods, unavailableMods } from '../../modrinth'
 import { sdk } from '../../sdk'
 
 const { InputSpec, Value, Variants, List } = sdk
@@ -548,13 +548,32 @@ export const modLoader = sdk.Action.withInput(
     const checkedPopular = input.loader.value.popularMods
       .filter((slug) => !otherSlugs.has(slug))
       .map((slug) => ({ slug }))
+    const mods = [...others, ...checkedPopular]
+
+    const missing = await unavailableMods(
+      mods,
+      input.loader.selection,
+      minecraftVersion,
+    )
+    if (missing.length) {
+      throw new Error(
+        i18n(
+          'Modrinth has no ${loader} build for Minecraft ${version} of: ${mods}. The server would not start. Remove them, choose another Minecraft version, or pin a version under Other Mods.',
+          {
+            loader: loaderLabel(input.loader.selection),
+            version: minecraftVersion,
+            mods: missing.join(', '),
+          },
+        ),
+      )
+    }
 
     await storeJson.merge(effects, {
       modLoader: input.loader.selection,
       modMinecraftVersion: minecraftVersion,
       loaderVersion: input.loader.value.loaderVersion?.trim() || undefined,
       javaVersion: input.loader.value.javaVersion.selection,
-      mods: [...others, ...checkedPopular],
+      mods,
     })
   },
 )
