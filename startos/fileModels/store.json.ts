@@ -19,8 +19,12 @@ export type JavaVersion = z.infer<typeof javaVersionSchema>
 
 // The Minecraft release vanilla runs, and the Java the server image bundles
 // for it. Bump both with the image (see UPDATING.md).
-export const vanillaVersion = '26.3'
+export const vanillaVersion = '26.4'
 export const bundledJavaVersion: JavaVersion = 'java25'
+
+// The Mod Loader form's default Minecraft version. Both NeoForge and Fabric
+// must have a stable build for it (see UPDATING.md).
+export const moddedDefaultVersion = '26.3'
 
 export const defaultJavaVersion: JavaVersion = 'java21'
 

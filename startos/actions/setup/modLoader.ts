@@ -5,10 +5,10 @@ import {
   bundledJavaVersion,
   defaultJavaVersion,
   defaultModLoader,
+  moddedDefaultVersion,
   storeJson,
   type StoreConfig,
   uploadedModpackPath,
-  vanillaVersion,
 } from '../../fileModels/store.json'
 import { i18n } from '../../i18n'
 import { maximumUploadBytes, replaceUploadedModpack } from '../../modpacks'
@@ -116,8 +116,8 @@ const moddedSpec = (loader: 'neoforge' | 'fabric') =>
         'Minecraft version for the modded server. It must be supported by the loader, the mods, and the chosen Java. Every client must run this version.',
       ),
       required: true,
-      default: vanillaVersion,
-      placeholder: vanillaVersion,
+      default: moddedDefaultVersion,
+      placeholder: moddedDefaultVersion,
       masked: false,
     }),
     loaderVersion: Value.text({
