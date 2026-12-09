@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '26.3:9',
+  version: '26.3:10',
   releaseNotes: {
     en_US:
-      'Shows startup progress and adds a Log Health check. While the server starts, the Minecraft Server check now shows how far it has got (installing the loader, loading mods, preparing the world) instead of a bare spinner. The new Log Health check flags crashes, running out of memory, disk or save errors, repeated errors and lag, quotes the log line that triggered it, and sends a notification for crashes, memory and disk problems.',
+      'Adds a Popular Mods checklist to Mod Loader. For NeoForge and Fabric, tick from the most-downloaded server mods on Modrinth for your Minecraft version, each marked server only or players install too. Any other mod still goes under Other Mods, by the last part of its modrinth.com address.',
     es_ES:
-      'Muestra el progreso del arranque y añade la comprobación Log Health. Mientras el servidor arranca, la comprobación Minecraft Server muestra ahora cuánto ha avanzado (instalación del cargador, carga de mods, preparación del mundo) en lugar de solo un indicador giratorio. La nueva comprobación Log Health señala bloqueos, falta de memoria, errores de disco o de guardado, errores repetidos y retrasos, cita la línea del registro que la activó y envía una notificación en caso de bloqueos y problemas de memoria o de disco.',
+      'Añade una lista de Mods populares a Mod Loader. Para NeoForge y Fabric, marca entre los mods de servidor más descargados de Modrinth para tu versión de Minecraft, cada uno indicado como solo servidor o también para los jugadores. Cualquier otro mod se sigue añadiendo en Otros mods, con la última parte de su dirección en modrinth.com.',
     de_DE:
-      'Zeigt den Startfortschritt und fügt die Prüfung Log Health hinzu. Während der Server startet, zeigt die Prüfung Minecraft Server jetzt, wie weit er ist (Loader-Installation, Laden der Mods, Vorbereitung der Welt), statt nur eines Ladekreises. Die neue Prüfung Log Health meldet Abstürze, Speichermangel, Festplatten- oder Speicherfehler, wiederholte Fehler und Verzögerungen, zitiert die auslösende Logzeile und sendet bei Abstürzen sowie Speicher- und Festplattenproblemen eine Benachrichtigung.',
+      'Fügt Mod Loader eine Liste beliebter Mods hinzu. Für NeoForge und Fabric wählst du aus den meistgeladenen Server-Mods auf Modrinth für deine Minecraft-Version, jeweils als nur Server oder auch für Spieler gekennzeichnet. Jeder andere Mod kommt weiterhin unter Weitere Mods, mit dem letzten Teil seiner Adresse auf modrinth.com.',
     pl_PL:
-      'Pokazuje postęp uruchamiania i dodaje kontrolę Log Health. Podczas uruchamiania serwera kontrola Minecraft Server pokazuje teraz, jak daleko zaszedł (instalacja loadera, ładowanie modów, przygotowanie świata), zamiast samego wskaźnika ładowania. Nowa kontrola Log Health zgłasza awarie, brak pamięci, błędy dysku lub zapisu, powtarzające się błędy i opóźnienia, cytuje linię dziennika, która ją wywołała, i wysyła powiadomienie o awariach oraz problemach z pamięcią lub dyskiem.',
+      'Dodaje do Mod Loader listę popularnych modów. Dla NeoForge i Fabric zaznacz spośród najczęściej pobieranych modów serwerowych z Modrinth dla swojej wersji Minecrafta, oznaczonych jako tylko serwer lub także dla graczy. Każdy inny mod nadal dodajesz w sekcji Inne mody, podając ostatnią część jego adresu na modrinth.com.',
     fr_FR:
-      'Affiche la progression du démarrage et ajoute le contrôle Log Health. Pendant le démarrage du serveur, le contrôle Minecraft Server indique désormais où il en est (installation du chargeur, chargement des mods, préparation du monde) au lieu d’un simple indicateur de chargement. Le nouveau contrôle Log Health signale les plantages, le manque de mémoire, les erreurs de disque ou de sauvegarde, les erreurs répétées et les ralentissements, cite la ligne du journal qui l’a déclenché et envoie une notification pour les plantages et les problèmes de mémoire ou de disque.',
+      'Ajoute une liste de mods populaires à Mod Loader. Pour NeoForge et Fabric, cochez parmi les mods serveur les plus téléchargés de Modrinth pour votre version de Minecraft, chacun indiqué serveur seul ou aussi pour les joueurs. Tout autre mod s’ajoute toujours dans Autres mods, avec la dernière partie de son adresse sur modrinth.com.',
   },
   migrations: {
     up: async ({ effects }) => {},

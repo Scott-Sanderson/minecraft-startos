@@ -13,6 +13,7 @@ import {
 import { i18n } from '../../i18n'
 import { supportedMinecraftVersions } from '../../minecraftVersions'
 import { maximumUploadBytes, replaceUploadedModpack } from '../../modpacks'
+import { type PopularMod, popularMods } from '../../popularMods'
 import { sdk } from '../../sdk'
 
 const { InputSpec, Value, Variants, List } = sdk
@@ -149,10 +150,46 @@ const minecraftVersionField = (
   })
 }
 
+const loaderLabel = (loader: StandaloneModLoader) =>
+  loader === 'neoforge' ? 'NeoForge' : 'Fabric'
+
+// The Minecraft version the form opens on, which the popular list is for.
+const formMinecraftVersion = (
+  versions: string[] | null,
+  saved: string | undefined,
+): string => saved || versions?.[0] || defaultModMinecraftVersion
+
+const popularModsField = (
+  loader: StandaloneModLoader,
+  minecraftVersion: string,
+  mods: PopularMod[] | null,
+) =>
+  Value.multiselect({
+    name: i18n('Popular Mods'),
+    description: mods
+      ? i18n(
+          'The most-downloaded server mods on Modrinth for ${loader} on Minecraft ${version}. Mods marked "players install too" must also be installed on every client. The list is for the Minecraft version already saved: after changing the version, save and reopen this action to refresh it.',
+          { loader: loaderLabel(loader), version: minecraftVersion },
+        )
+      : i18n(
+          'Modrinth could not be reached, so no popular mods are listed. Add mods under Other Mods, or try again later.',
+        ),
+    default: [],
+    values: Object.fromEntries(
+      (mods ?? []).map((mod) => [
+        mod.slug,
+        mod.clientRequired
+          ? i18n('${title} (players install too)', { title: mod.title })
+          : i18n('${title} (server only)', { title: mod.title }),
+      ]),
+    ),
+  })
+
 const moddedSpec = (
   loader: StandaloneModLoader,
   versions: string[] | null,
   saved: string | undefined,
+  popular: PopularMod[] | null,
 ) =>
   InputSpec.of({
     minecraftVersion: minecraftVersionField(versions, saved),
@@ -175,12 +212,17 @@ const moddedSpec = (
       masked: false,
     }),
     javaVersion: javaVersionField,
+    popularMods: popularModsField(
+      loader,
+      formMinecraftVersion(versions, saved),
+      popular,
+    ),
     mods: Value.list(
       List.obj(
         {
-          name: i18n('Mods'),
+          name: i18n('Other Mods'),
           description: i18n(
-            'Mods to install from Modrinth. Dependencies download automatically. Every client must install the client-required mods at matching versions.',
+            'Mods not in the list above, or a popular mod you want on a specific version. Find the mod on modrinth.com and enter the last part of its page address. Dependencies download automatically. Every player must install the mods that need a client install, at matching versions.',
           ),
           default: [],
         },
@@ -189,11 +231,11 @@ const moddedSpec = (
             slug: Value.text({
               name: i18n('Modrinth Project Slug'),
               description: i18n(
-                "The part of the mod's Modrinth address after /mod/, or its project ID.",
+                'The last part of the mod\'s page address on modrinth.com, e.g. "lithium" for modrinth.com/mod/lithium. A Modrinth project ID works too.',
               ),
               required: true,
               default: null,
-              placeholder: 'giants-of-the-cretaceous',
+              placeholder: 'lithium',
               masked: false,
             }),
             version: versionField,
@@ -213,6 +255,16 @@ const inputSpec = async ({ effects }: { effects: T.Effects }) => {
   ])
   const savedVersion = (loader: StandaloneModLoader) =>
     store?.modLoader === loader ? store.modMinecraftVersion : undefined
+  const [neoforgePopular, fabricPopular] = await Promise.all([
+    popularMods(
+      'neoforge',
+      formMinecraftVersion(neoforgeVersions, savedVersion('neoforge')),
+    ),
+    popularMods(
+      'fabric',
+      formMinecraftVersion(fabricVersions, savedVersion('fabric')),
+    ),
+  ])
 
   const modpackSpec = InputSpec.of({
     source: Value.union({
@@ -286,11 +338,21 @@ const inputSpec = async ({ effects }: { effects: T.Effects }) => {
     },
     neoforge: {
       name: i18n('NeoForge (recommended for mods)'),
-      spec: moddedSpec('neoforge', neoforgeVersions, savedVersion('neoforge')),
+      spec: moddedSpec(
+        'neoforge',
+        neoforgeVersions,
+        savedVersion('neoforge'),
+        neoforgePopular,
+      ),
     },
     fabric: {
       name: i18n('Fabric'),
-      spec: moddedSpec('fabric', fabricVersions, savedVersion('fabric')),
+      spec: moddedSpec(
+        'fabric',
+        fabricVersions,
+        savedVersion('fabric'),
+        fabricPopular,
+      ),
     },
     modpack: {
       name: i18n(
@@ -352,16 +414,33 @@ export const modLoader = sdk.Action.withInput(
       }
     }
 
+    // A saved mod on the latest release shows as a checked popular mod;
+    // the rest, including pinned ones, stay under Other Mods.
+    const popular = await popularMods(
+      store.modLoader,
+      store.modMinecraftVersion ||
+        formMinecraftVersion(
+          await supportedMinecraftVersions(store.modLoader),
+          undefined,
+        ),
+    )
+    const popularSlugs = new Set(popular?.map((mod) => mod.slug))
+    const checked = store.mods.filter(
+      (mod) => !mod.version && popularSlugs.has(mod.slug),
+    )
     return {
       loader: {
         selection: store.modLoader,
         value: {
           loaderVersion: store.loaderVersion ?? null,
           javaVersion: { selection: store.javaVersion, value: {} },
-          mods: store.mods.map((mod) => ({
-            slug: mod.slug,
-            version: toVersionValue(mod.version),
-          })),
+          popularMods: checked.map((mod) => mod.slug),
+          mods: store.mods
+            .filter((mod) => !checked.includes(mod))
+            .map((mod) => ({
+              slug: mod.slug,
+              version: toVersionValue(mod.version),
+            })),
         },
       },
     }
@@ -453,21 +532,27 @@ export const modLoader = sdk.Action.withInput(
       throw new Error(i18n('Minecraft Version is required.'))
     }
 
+    // An Other Mods entry decides the version of a mod also checked above.
+    const others = input.loader.value.mods.map((mod) => {
+      const slug = mod.slug.trim()
+      const version = mod.version
+      if (version.selection === 'pinned') {
+        return { slug, version: version.value.version.trim() }
+      }
+      if (version.selection === 'release') return { slug }
+      return { slug, version: version.selection }
+    })
+    const otherSlugs = new Set(others.map((mod) => mod.slug))
+    const checkedPopular = input.loader.value.popularMods
+      .filter((slug) => !otherSlugs.has(slug))
+      .map((slug) => ({ slug }))
+
     await storeJson.merge(effects, {
       modLoader: input.loader.selection,
       modMinecraftVersion: minecraftVersion,
       loaderVersion: input.loader.value.loaderVersion?.trim() || undefined,
       javaVersion: input.loader.value.javaVersion.selection,
-      mods: input.loader.value.mods.map((mod) => {
-        const version = mod.version
-        if (version.selection === 'pinned') {
-          return { slug: mod.slug, version: version.value.version }
-        }
-        if (version.selection === 'release') {
-          return { slug: mod.slug }
-        }
-        return { slug: mod.slug, version: version.selection }
-      }),
+      mods: [...others, ...checkedPopular],
     })
   },
 )

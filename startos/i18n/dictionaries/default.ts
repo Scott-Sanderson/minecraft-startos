@@ -83,10 +83,10 @@ const dict = {
   'NeoForge (recommended for mods)': 155,
   Fabric: 156,
   'Minecraft version for the modded server. It must be supported by the loader, the mods, and the chosen Java. Every client must run this version.': 157,
-  Mods: 158,
-  'Mods to install from Modrinth. Dependencies download automatically. Every client must install the client-required mods at matching versions.': 159,
+  'Other Mods': 158,
+  'Mods not in the list above, or a popular mod you want on a specific version. Find the mod on modrinth.com and enter the last part of its page address. Dependencies download automatically. Every player must install the mods that need a client install, at matching versions.': 159,
   'Modrinth Project Slug': 160,
-  "The part of the mod's Modrinth address after /mod/, or its project ID.": 161,
+  'The last part of the mod\'s page address on modrinth.com, e.g. "lithium" for modrinth.com/mod/lithium. A Modrinth project ID works too.': 161,
   Version: 162,
   'Which build of the mod to install.\n- Latest release: the newest stable build\n- Latest beta: the newest beta or stable build, for mods that publish only betas\n- Latest alpha: the newest build of any kind\n- Pin a specific version: one exact build, by version number or Modrinth version ID': 163,
   'Latest release (recommended)': 164,
@@ -301,6 +301,11 @@ const dict = {
   'Disk or world save error: ${line}': 538,
   'The server fell behind ${count} times in 5 minutes. Give it more memory or lower the view distance. ${line}': 539,
   '${count} errors in the last 15 minutes. Latest: ${line}': 540,
+  'Popular Mods': 541,
+  'The most-downloaded server mods on Modrinth for ${loader} on Minecraft ${version}. Mods marked "players install too" must also be installed on every client. The list is for the Minecraft version already saved: after changing the version, save and reopen this action to refresh it.': 542,
+  'Modrinth could not be reached, so no popular mods are listed. Add mods under Other Mods, or try again later.': 543,
+  '${title} (players install too)': 544,
+  '${title} (server only)': 545,
 } as const
 
 /**
