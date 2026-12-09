@@ -4,7 +4,7 @@ export const current = VersionInfo.of({
   version: '26.3:10',
   releaseNotes: {
     en_US:
-      'Adds a Popular Mods checklist to Mod Loader. For NeoForge and Fabric, tick from the most-downloaded server mods on Modrinth for your Minecraft version, each marked server only or players install too. Any other mod still goes under Other Mods, by the last part of its modrinth.com address.',
+      'Adds a Popular Mods checklist to Mod Loader. For NeoForge and Fabric, tick from the most-downloaded server mods on Modrinth for your Minecraft version, each marked server only, players can add it, or players install too. Library mods are left out because they download with the mods that need them. Any other mod still goes under Other Mods, by the last part of its modrinth.com address.',
     es_ES:
       'Añade una lista de Mods populares a Mod Loader. Para NeoForge y Fabric, marca entre los mods de servidor más descargados de Modrinth para tu versión de Minecraft, cada uno indicado como solo servidor o también para los jugadores. Cualquier otro mod se sigue añadiendo en Otros mods, con la última parte de su dirección en modrinth.com.',
     de_DE:

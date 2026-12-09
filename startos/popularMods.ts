@@ -18,9 +18,12 @@ const searchResults = z.object({
 export type PopularMod = {
   slug: string
   title: string
-  // Players must install it too; otherwise it runs on the server alone.
-  clientRequired: boolean
+  // Whether players must, may, or can't install it alongside the server.
+  client: 'required' | 'optional' | 'unsupported'
 }
+
+const clientSide = (value: string): PopularMod['client'] =>
+  value === 'required' || value === 'unsupported' ? value : 'optional'
 
 // The most-downloaded mods that run on a server for this loader and
 // Minecraft version, or null when Modrinth can't be reached.
@@ -38,6 +41,8 @@ const searchPopularMods = async (
       [`categories:${loader}`],
       [`versions:${minecraftVersion}`],
       ['server_side:required', 'server_side:optional'],
+      // Libraries do nothing alone and arrive as dependencies anyway.
+      ['categories!=library'],
     ]),
   )
   try {
@@ -52,7 +57,7 @@ const searchPopularMods = async (
       ? hits.map((hit) => ({
           slug: hit.slug,
           title: hit.title,
-          clientRequired: hit.client_side === 'required',
+          client: clientSide(hit.client_side),
         }))
       : null
   } catch (e) {

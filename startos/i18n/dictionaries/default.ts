@@ -302,10 +302,11 @@ const dict = {
   'The server fell behind ${count} times in 5 minutes. Give it more memory or lower the view distance. ${line}': 539,
   '${count} errors in the last 15 minutes. Latest: ${line}': 540,
   'Popular Mods': 541,
-  'The most-downloaded server mods on Modrinth for ${loader} on Minecraft ${version}. Mods marked "players install too" must also be installed on every client. The list is for the Minecraft version already saved: after changing the version, save and reopen this action to refresh it.': 542,
+  'The most-downloaded server mods on Modrinth for ${loader} on Minecraft ${version}. Mods marked "players install too" must also be installed on every client; "players can add it" ones work without it on the client and give extras to players who add it. Libraries are left out, as they download with the mods that need them. The list is for the Minecraft version already saved: after changing the version, save and reopen this action to refresh it.': 542,
   'Modrinth could not be reached, so no popular mods are listed. Add mods under Other Mods, or try again later.': 543,
   '${title} (players install too)': 544,
   '${title} (server only)': 545,
+  '${title} (players can add it)': 546,
 } as const
 
 /**

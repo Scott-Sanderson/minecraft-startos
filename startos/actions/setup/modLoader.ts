@@ -168,7 +168,7 @@ const popularModsField = (
     name: i18n('Popular Mods'),
     description: mods
       ? i18n(
-          'The most-downloaded server mods on Modrinth for ${loader} on Minecraft ${version}. Mods marked "players install too" must also be installed on every client. The list is for the Minecraft version already saved: after changing the version, save and reopen this action to refresh it.',
+          'The most-downloaded server mods on Modrinth for ${loader} on Minecraft ${version}. Mods marked "players install too" must also be installed on every client; "players can add it" ones work without it on the client and give extras to players who add it. Libraries are left out, as they download with the mods that need them. The list is for the Minecraft version already saved: after changing the version, save and reopen this action to refresh it.',
           { loader: loaderLabel(loader), version: minecraftVersion },
         )
       : i18n(
@@ -178,9 +178,11 @@ const popularModsField = (
     values: Object.fromEntries(
       (mods ?? []).map((mod) => [
         mod.slug,
-        mod.clientRequired
+        mod.client === 'required'
           ? i18n('${title} (players install too)', { title: mod.title })
-          : i18n('${title} (server only)', { title: mod.title }),
+          : mod.client === 'optional'
+            ? i18n('${title} (players can add it)', { title: mod.title })
+            : i18n('${title} (server only)', { title: mod.title }),
       ]),
     ),
   })
