@@ -4,22 +4,8 @@ import {
 } from '../../fileModels/server.properties'
 import { i18n } from '../../i18n'
 import { sdk } from '../../sdk'
+import { actionRow } from '../../utils'
 import { listWorldSummaries } from '../../worlds'
-
-const toSingle = (
-  name: string,
-  value: string,
-  description: string | null = null,
-) => ({
-  name,
-  description,
-  type: 'single' as const,
-  value,
-  copyable: false,
-  qr: false,
-  launchable: false,
-  masked: false,
-})
 
 const formatDate = (value: Date | null): string =>
   value
@@ -40,47 +26,47 @@ const toWorldDetailRows = (
   const worldPrefix = `World ${index + 1} (${world.name})`
 
   return [
-    toSingle(
+    actionRow(
       worldPrefix,
       world.name === configuredWorld
         ? i18n('Configured world')
         : i18n('Saved world'),
     ),
-    toSingle(
+    actionRow(
       `${worldPrefix} - ${i18n('Created (Filesystem)')}`,
       formatDate(world.createdAt),
     ),
-    toSingle(
+    actionRow(
       `${worldPrefix} - ${i18n('Last Modified')}`,
       formatDate(world.modifiedAt),
     ),
-    toSingle(
+    actionRow(
       `${worldPrefix} - ${i18n('Last Played')}`,
       formatDate(world.lastPlayedAt),
     ),
-    toSingle(
+    actionRow(
       `${worldPrefix} - ${i18n('Game Mode')}`,
       world.gameMode ?? i18n('Unknown'),
     ),
-    toSingle(
+    actionRow(
       `${worldPrefix} - ${i18n('Difficulty')}`,
       world.difficulty ?? i18n('Unknown'),
     ),
-    toSingle(
+    actionRow(
       `${worldPrefix} - ${i18n('Hardcore')}`,
       formatBoolean(world.hardcore),
     ),
-    toSingle(
+    actionRow(
       `${worldPrefix} - ${i18n('Cheats Enabled')}`,
       formatBoolean(world.cheatsEnabled),
     ),
-    toSingle(
+    actionRow(
       `${worldPrefix} - ${i18n('Minecraft Version')}`,
       world.minecraftVersion ?? i18n('Unknown'),
     ),
     ...(world.metadataError
       ? [
-          toSingle(
+          actionRow(
             `${worldPrefix} - ${i18n('Metadata Status')}`,
             world.metadataError,
           ),
@@ -119,7 +105,7 @@ export const listWorlds = sdk.Action.withoutInput(
         result: {
           type: 'group',
           value: [
-            toSingle(
+            actionRow(
               i18n('Configured World'),
               configuredWorld,
               i18n('This is the world that will load on next start.'),
@@ -140,7 +126,7 @@ export const listWorlds = sdk.Action.withoutInput(
       result: {
         type: 'group',
         value: [
-          toSingle(
+          actionRow(
             i18n('Configured World'),
             configuredWorld,
             hasConfiguredWorld

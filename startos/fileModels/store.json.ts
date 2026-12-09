@@ -12,6 +12,7 @@ export const modLoaderSchema = z.enum([
   'modpack',
 ])
 export type ModLoader = z.infer<typeof modLoaderSchema>
+export type StandaloneModLoader = Exclude<ModLoader, 'vanilla' | 'modpack'>
 export const defaultModLoader: ModLoader = 'vanilla'
 
 export const javaVersionSchema = z.enum(['java25', 'java21', 'java17', 'java8'])

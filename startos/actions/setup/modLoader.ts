@@ -6,11 +6,13 @@ import {
   defaultJavaVersion,
   defaultModLoader,
   moddedDefaultVersion,
+  type StandaloneModLoader,
   storeJson,
   type StoreConfig,
   uploadedModpackPath,
 } from '../../fileModels/store.json'
 import { i18n } from '../../i18n'
+import { supportedMinecraftVersions } from '../../minecraftVersions'
 import { maximumUploadBytes, replaceUploadedModpack } from '../../modpacks'
 import { sdk } from '../../sdk'
 
@@ -108,18 +110,45 @@ const toVersionValue = (version: string | undefined): VersionValue =>
       ? { selection: version, value: {} }
       : { selection: 'pinned', value: { version } }
 
-const moddedSpec = (loader: 'neoforge' | 'fabric') =>
-  InputSpec.of({
-    minecraftVersion: Value.text({
-      name: i18n('Minecraft Version'),
-      description: i18n(
-        'Minecraft version for the modded server. It must be supported by the loader, the mods, and the chosen Java. Every client must run this version.',
-      ),
+const minecraftVersionField = (versions: string[] | null) => {
+  const versionName = i18n('Version')
+  const hasDefaultRelease = versions?.includes(moddedDefaultVersion)
+  const manual = InputSpec.of({
+    version: Value.text({
+      name: versionName,
       required: true,
       default: moddedDefaultVersion,
       placeholder: moddedDefaultVersion,
-      masked: false,
     }),
+  })
+  const variants: Record<string, { name: string; spec: typeof manual }> = {}
+  if (versions?.length) {
+    variants.listed = {
+      name: i18n('Choose a stable release'),
+      spec: InputSpec.of({
+        version: Value.select({
+          name: versionName,
+          default: hasDefaultRelease ? moddedDefaultVersion : versions[0],
+          values: Object.fromEntries(versions.map((v) => [v, v])),
+        }),
+      }),
+    }
+  }
+  variants.manual = { name: i18n('Enter a version'), spec: manual }
+
+  return Value.union({
+    name: i18n('Minecraft Version'),
+    description: i18n(
+      'Minecraft version for the modded server. It must be supported by the loader, the mods, and the chosen Java. Every client must run this version.',
+    ),
+    default: hasDefaultRelease ? 'listed' : 'manual',
+    variants: Variants.of(variants),
+  })
+}
+
+const moddedSpec = (loader: StandaloneModLoader, versions: string[] | null) =>
+  InputSpec.of({
+    minecraftVersion: minecraftVersionField(versions),
     loaderVersion: Value.text({
       name:
         loader === 'neoforge'
@@ -170,6 +199,11 @@ const moddedSpec = (loader: 'neoforge' | 'fabric') =>
   })
 
 const inputSpec = async ({ effects }: { effects: T.Effects }) => {
+  const [neoforgeVersions, fabricVersions] = await Promise.all([
+    supportedMinecraftVersions('neoforge'),
+    supportedMinecraftVersions('fabric'),
+  ])
+
   const modpackSpec = InputSpec.of({
     source: Value.union({
       name: i18n('Modpack Source'),
@@ -242,11 +276,11 @@ const inputSpec = async ({ effects }: { effects: T.Effects }) => {
     },
     neoforge: {
       name: i18n('NeoForge (recommended for mods)'),
-      spec: moddedSpec('neoforge'),
+      spec: moddedSpec('neoforge', neoforgeVersions),
     },
     fabric: {
       name: i18n('Fabric'),
-      spec: moddedSpec('fabric'),
+      spec: moddedSpec('fabric', fabricVersions),
     },
     modpack: {
       name: i18n(
@@ -312,7 +346,11 @@ export const modLoader = sdk.Action.withInput(
       loader: {
         selection: store.modLoader,
         value: {
-          minecraftVersion: store.modMinecraftVersion,
+          // A saved version must prefill independently of the catalog.
+          minecraftVersion: {
+            selection: 'manual' as const,
+            value: { version: store.modMinecraftVersion },
+          },
           loaderVersion: store.loaderVersion ?? null,
           javaVersion: { selection: store.javaVersion, value: {} },
           mods: store.mods.map((mod) => ({
@@ -404,9 +442,15 @@ export const modLoader = sdk.Action.withInput(
       return
     }
 
+    const minecraftVersion =
+      input.loader.value.minecraftVersion.value.version.trim()
+    if (!minecraftVersion) {
+      throw new Error(i18n('Minecraft Version is required.'))
+    }
+
     await storeJson.merge(effects, {
       modLoader: input.loader.selection,
-      modMinecraftVersion: input.loader.value.minecraftVersion,
+      modMinecraftVersion: minecraftVersion,
       loaderVersion: input.loader.value.loaderVersion?.trim() || undefined,
       javaVersion: input.loader.value.javaVersion.selection,
       mods: input.loader.value.mods.map((mod) => {
