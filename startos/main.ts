@@ -1,13 +1,15 @@
-import { rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { writeFile } from 'node:fs/promises'
+import type { T } from '@start9labs/start-sdk'
 import { serverProperties } from './fileModels/server.properties'
+import { engineBootError, engineJava, engineMinecraftVersion } from './engines'
 import {
   bundledJavaVersion,
   storeJson,
-  uploadedModpackPath,
-  vanillaVersion,
+  worldSettings,
 } from './fileModels/store.json'
 import { i18n } from './i18n'
-import { removeTrackedMods } from './modpacks'
+import { protectPackPaths } from './modpacks'
 import { sdk } from './sdk'
 import { StartupProgress } from './startupProgress'
 import {
@@ -22,6 +24,12 @@ import {
   webAdminProxyPort,
   webAdminWsPort,
 } from './utils'
+import {
+  buildOnWorldLayout,
+  instanceSaveFolder,
+  instanceSubpath,
+  prepareInstance,
+} from './worlds'
 
 // Must match the rcon-web-admin version in the FROM line of rcon.Dockerfile.
 // The image installs to /opt/rcon-web-admin-<version>/, and we mount a
@@ -82,19 +90,46 @@ server {
 }
 `.trimStart()
 
-export const main = sdk.setupMain(async ({ effects }) => {
+const minecraftDaemons = async (effects: T.Effects) => {
   console.log('Starting Minecraft!')
 
-  const store = await storeJson.read().const(effects)
-  if (!store) {
-    throw new Error('no store.json')
+  const store = await storeJson
+    .read((config) => ({
+      memory: config.memory,
+      webAdminUsername: config.webAdminUsername,
+      webAdminPassword: config.webAdminPassword,
+      world: config.selectedWorld,
+      settings: worldSettings(config, config.selectedWorld),
+    }))
+    .const(effects)
+  if (!store) throw new Error('no store.json')
+  const { world, settings } = store
+  const engine = settings?.engine
+  if (!engine) {
+    throw new Error(
+      i18n(
+        'The world "${world}" has no engine. Choose one with Set World Engine.',
+        { world },
+      ),
+    )
   }
+  const incompatible = await engineBootError(world, engine)
+  if (incompatible) throw new Error(incompatible)
 
-  // Watching transiently empty `server.properties` causes premature restarts.
   const props = await serverProperties.read().once()
-  if (!props) {
-    throw new Error('no server.properties')
-  }
+  if (!props) throw new Error('no server.properties')
+  const instance = instanceSubpath(world)
+  await prepareInstance(world)
+  await serverProperties
+    .withPath({
+      base: sdk.volumes.main,
+      subpath: `${instance}/server.properties`,
+    })
+    .merge(effects, {
+      ...props,
+      'level-name': instanceSaveFolder,
+      'level-seed': settings?.seed ?? '',
+    })
 
   const rconProxySub = sdk.SubContainer.of(
     effects,
@@ -113,8 +148,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
     }),
   )
 
-  const isModpack = store.modLoader === 'modpack'
-  const isModded = store.modLoader !== 'vanilla'
+  const isModpack = engine.loader === 'modpack'
+  const isModded = engine.loader !== 'vanilla'
+  const javaVersion = engineJava(engine)
 
   const minecraftSub = sdk.SubContainer.of(
     effects,
@@ -122,8 +158,14 @@ export const main = sdk.setupMain(async ({ effects }) => {
     sdk.Mounts.of()
       .mountVolume({
         volumeId: 'main',
-        subpath: null,
+        subpath: instance,
         mountpoint: '/data',
+        readonly: false,
+      })
+      .mountVolume({
+        volumeId: 'main',
+        subpath: 'start9',
+        mountpoint: '/data/start9',
         readonly: false,
       })
       .mountAssets({ subpath: null, mountpoint: '/start9' }),
@@ -131,29 +173,21 @@ export const main = sdk.setupMain(async ({ effects }) => {
   )
 
   const jre =
-    isModded && store.javaVersion !== bundledJavaVersion
-      ? `/data/start9/jre/${store.javaVersion}`
+    javaVersion !== bundledJavaVersion
+      ? `/data/start9/jre/${javaVersion}`
       : undefined
-
-  if (isModpack) {
-    await removeTrackedMods('.modrinth-manifest.json')
-  } else if (isModded) {
-    await removeTrackedMods('.modrinth-modpack-manifest.json')
-  } else {
-    await removeTrackedMods('.modrinth-manifest.json')
-    await removeTrackedMods('.modrinth-modpack-manifest.json')
-  }
 
   const minecraftEnv: Record<string, string> = {
     // CVE-2026-114938: Java 8 skips this flags file but rejects -XX:-UseBASE64Intrinsics inline.
     JAVA_TOOL_OPTIONS: '-XX:Flags=/start9/java-security.flags',
     EULA: 'TRUE',
+    LEVEL: instanceSaveFolder,
     TYPE: {
       vanilla: 'VANILLA',
       neoforge: 'NEOFORGE',
       fabric: 'FABRIC',
       modpack: 'MODRINTH',
-    }[store.modLoader],
+    }[engine.loader],
     INIT_MEMORY: store.memory.initial,
     MAX_MEMORY: store.memory.maximum,
     RCON_PASSWORD: props['rcon.password'],
@@ -166,45 +200,46 @@ export const main = sdk.setupMain(async ({ effects }) => {
     // mc-image-helper keeps the image's Java through JAVA_HOME; the server takes `java` from PATH.
     minecraftEnv.PATH = `${jre}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`
   }
-  if (isModpack) {
-    // Omitting VERSION leaves Modrinth project resolution unfiltered.
-    minecraftEnv.MODRINTH_MODPACK = store.modpack.source
-    minecraftEnv.MODRINTH_OVERRIDES_EXCLUSIONS = 'server.properties,start9/**'
+  if (engine.loader === 'modpack') {
+    const exclusions = await protectPackPaths(effects, world)
+    minecraftEnv.MODRINTH_OVERRIDES_EXCLUSIONS = exclusions.overrides
     minecraftEnv.MODRINTH_EXCLUDE_FILES = [
-      'server.properties',
-      'start9/',
-      store.modpack.excludeFiles,
+      exclusions.indexed,
+      engine.excludeFiles,
     ]
       .filter(Boolean)
       .join(',')
-    if (store.modpack.forceResync) {
+    // Omitting VERSION leaves the pinned pack version unfiltered.
+    if (engine.source.kind === 'modrinth') {
+      const { project, versionId } = engine.source
+      minecraftEnv.MODRINTH_MODPACK = project
+      minecraftEnv.MODRINTH_VERSION = versionId
+      minecraftEnv.START9_PACK_CACHE_KEY_FILE = '/data/.start9-pack-key'
+      minecraftEnv.START9_PACK_CACHE_KEY = createHash('sha256')
+        .update(JSON.stringify([project, versionId, engine.excludeFiles]))
+        .digest('hex')
+    } else {
+      minecraftEnv.MODRINTH_MODPACK = `/data/${engine.source.path}`
+    }
+    if (engine.forceResync) {
       minecraftEnv.MODRINTH_FORCE_SYNCHRONIZE = 'TRUE'
     }
   } else {
-    minecraftEnv.VERSION = isModded ? store.modMinecraftVersion : vanillaVersion
+    minecraftEnv.VERSION = engineMinecraftVersion(engine)
   }
 
-  if (isModded && !isModpack) {
-    minecraftEnv.MODRINTH_PROJECTS = store.mods
+  if (engine.loader === 'neoforge' || engine.loader === 'fabric') {
+    minecraftEnv.MODRINTH_PROJECTS = engine.mods
       .map((mod) => (mod.version ? `${mod.slug}:${mod.version}` : mod.slug))
       .join(',')
     minecraftEnv.MODRINTH_DOWNLOAD_DEPENDENCIES = 'required'
-    if (store.loaderVersion) {
+    if (engine.build) {
       minecraftEnv[
-        store.modLoader === 'neoforge'
+        engine.loader === 'neoforge'
           ? 'NEOFORGE_VERSION'
           : 'FABRIC_LOADER_VERSION'
-      ] = store.loaderVersion
+      ] = engine.build
     }
-  }
-
-  if (
-    isModpack &&
-    store.modpack.forceResync &&
-    store.modpack.source !== uploadedModpackPath
-  ) {
-    // Direct URL caches bypass MODRINTH_FORCE_SYNCHRONIZE.
-    await rm(sdk.volumes.main.subpath('modpack.mrpack'), { force: true })
   }
 
   const startup = new StartupProgress(
@@ -215,7 +250,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
         : minecraftHealthGracePeriod,
   )
   const minecraftDaemon = sdk.Daemon.of(effects, minecraftSub, {
-    command: sdk.useEntrypoint(),
+    command: minecraftEnv.START9_PACK_CACHE_KEY
+      ? ['bash', '/start9/start-hosted-modpack.sh']
+      : sdk.useEntrypoint(),
     env: minecraftEnv,
     onStdout: startup.onStdout,
     onStderr: startup.onStderr,
@@ -232,7 +269,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
               command: [
                 'bash',
                 '/start9/ensure-jre.sh',
-                store.javaVersion.slice(4),
+                javaVersion.slice(4),
                 jre,
               ],
             },
@@ -255,7 +292,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           }
 
           attempt?.markReady()
-          const status = await readServerStatus(store)
+          const status = await readServerStatus(world, engine)
           return attempt === startup.boot
             ? { ...ready, message: describeServer(status) }
             : startup.unavailable()
@@ -311,4 +348,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
       },
       requires: ['rcon-admin'],
     })
-})
+}
+
+export const main = sdk.setupMain(async ({ effects }) => ({
+  build: () => buildOnWorldLayout(() => minecraftDaemons(effects)),
+}))

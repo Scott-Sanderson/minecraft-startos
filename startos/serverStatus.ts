@@ -1,16 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import { z, type T } from '@start9labs/start-sdk'
+import { engineJava, engineMinecraftVersion, loaderName } from './engines'
 import {
-  bundledJavaVersion,
+  type Engine,
   type JavaVersion,
-  type ModLoader,
   type StandaloneModLoader,
-  type StoreConfig,
-  uploadedModpackPath,
-  vanillaVersion,
 } from './fileModels/store.json'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
+import { instanceSubpath } from './worlds'
 import { gamePort, rconPort } from './utils'
 
 const nonEmptyString = z.string().min(1)
@@ -38,7 +36,6 @@ const loaderManifests = {
       loaderBuild: loaderVersion,
     })),
 }
-const modpackManifest = z.object({ projectSlug: nonEmptyString.nullish() })
 
 type InstalledLoader = keyof typeof loaderManifests
 
@@ -49,7 +46,7 @@ type ServerStatus = {
   | { modLoader: 'vanilla'; minecraftVersion: string }
   | {
       modLoader: 'modpack'
-      pack: { name?: string; loader?: InstalledLoader }
+      pack: { name: string; loader?: InstalledLoader }
       loaderBuild?: string
     }
   | {
@@ -60,25 +57,30 @@ type ServerStatus = {
     }
 )
 
-const readVolumeText = (name: string) =>
-  readFile(sdk.volumes.main.subpath(name), 'utf8').catch(() => undefined)
+const readInstanceText = (world: string, name: string) =>
+  readFile(
+    sdk.volumes.main.subpath(`${instanceSubpath(world)}/${name}`),
+    'utf8',
+  ).catch(() => undefined)
 
-const readManifest = async (name: string): Promise<unknown> => {
+const readManifest = async (world: string, name: string): Promise<unknown> => {
   try {
-    return JSON.parse((await readVolumeText(name)) ?? 'null')
+    return JSON.parse((await readInstanceText(world, name)) ?? 'null')
   } catch {
     return undefined
   }
 }
 
-const readInstallation = async (loader: InstalledLoader) =>
+const readInstallation = async (world: string, loader: InstalledLoader) =>
   loaderManifests[loader].safeParse(
-    await readManifest(`.${loader}-manifest.json`),
+    await readManifest(world, `.${loader}-manifest.json`),
   ).data
 
 // The Modrinth manifest records dependencies, not the selected loader.
-const readPackLoader = async (): Promise<InstalledLoader | undefined> => {
-  const results = await readVolumeText('.install-modrinth.env')
+const readPackLoader = async (
+  world: string,
+): Promise<InstalledLoader | undefined> => {
+  const results = await readInstanceText(world, '.install-modrinth.env')
   const loader = /^TYPE="([A-Z]+)"$/m.exec(results ?? '')?.[1].toLowerCase()
   return loader && Object.hasOwn(loaderManifests, loader)
     ? (loader as InstalledLoader)
@@ -108,60 +110,40 @@ export const checkServerReady = async (effects: T.Effects) => {
   })
 }
 
-/** Takes the launch configuration of the boot that passed readiness. */
+/** Takes the engine of the boot that passed readiness. */
 export const readServerStatus = async (
-  launchConfig: StoreConfig,
+  world: string,
+  engine: Engine,
 ): Promise<ServerStatus> => {
-  const { modLoader, javaVersion } = launchConfig
-  if (modLoader === 'vanilla') {
+  const javaVersion = engineJava(engine)
+  if (engine.loader === 'vanilla') {
     return {
-      modLoader,
-      javaVersion: bundledJavaVersion,
-      minecraftVersion: vanillaVersion,
+      modLoader: 'vanilla',
+      javaVersion,
+      minecraftVersion: engineMinecraftVersion(engine),
     }
   }
 
-  if (modLoader === 'modpack') {
-    const [loader, manifest] = await Promise.all([
-      readPackLoader(),
-      readManifest('.modrinth-modpack-manifest.json'),
-    ])
-    const installed = loader ? await readInstallation(loader) : undefined
-    // Status never repeats the configured download URL.
-    const packName = modpackManifest.safeParse(manifest).data?.projectSlug
+  if (engine.loader === 'modpack') {
+    const loader = await readPackLoader(world)
+    const installed = loader ? await readInstallation(world, loader) : undefined
     return {
-      modLoader,
+      modLoader: 'modpack',
       javaVersion,
       ...installed,
-      pack: {
-        loader,
-        name:
-          launchConfig.modpack.source === uploadedModpackPath
-            ? i18n('uploaded .mrpack')
-            : (packName ?? undefined),
-      },
+      pack: { loader, name: engine.packName },
     }
   }
 
-  const installed = await readInstallation(modLoader)
+  const installed = await readInstallation(world, engine.loader)
   return {
-    modLoader,
+    modLoader: engine.loader,
     javaVersion,
     ...installed,
-    buildPinned: isPinned(modLoader, launchConfig.loaderVersion),
-    configuredModCount: launchConfig.mods.length,
+    buildPinned: isPinned(engine.loader, engine.build),
+    configuredModCount: engine.mods.length,
   }
 }
-
-const loaderName = (loader: ModLoader | InstalledLoader): string =>
-  ({
-    vanilla: i18n('Vanilla'),
-    neoforge: 'NeoForge',
-    fabric: 'Fabric',
-    forge: 'Forge',
-    quilt: 'Quilt',
-    modpack: i18n('Modrinth Modpack'),
-  })[loader]
 
 export const describeServer = (status: ServerStatus): string => {
   const java = i18n('Java ${version}', { version: status.javaVersion.slice(4) })
@@ -173,11 +155,7 @@ export const describeServer = (status: ServerStatus): string => {
   const loader =
     status.modLoader === 'modpack' ? status.pack.loader : status.modLoader
   if (status.modLoader === 'modpack') {
-    parts.push(
-      status.pack.name
-        ? i18n('Modpack ${name}', { name: status.pack.name })
-        : loaderName(status.modLoader),
-    )
+    parts.push(i18n('Modpack ${name}', { name: status.pack.name }))
   }
   if (loader) {
     parts.push(
