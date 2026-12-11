@@ -302,6 +302,7 @@ const dict = {
   'Staged world': 575,
   'The modpack request took too long. Download the .mrpack and upload it instead.': 576,
   'Stop Minecraft before deleting a world.': 577,
+  'Modrinth has no ${loader} build for Minecraft ${version} of: ${mods}. The server would not start. Remove them, choose another Minecraft version, or pin a version.': 578,
 } as const
 
 /**

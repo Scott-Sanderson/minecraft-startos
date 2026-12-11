@@ -11,6 +11,7 @@ import {
 import { i18n } from '../i18n'
 import { engineChangeError, enginePackPath, sameLineage } from '../engines'
 import { supportedMinecraftVersions } from '../minecraftVersions'
+import { unavailableMods } from '../modrinthMods'
 import {
   maximumUploadBytes,
   pinnedPackUrl,
@@ -353,11 +354,29 @@ const engineFromInput = async (
     )
     return { ...pack, loader: 'modpack', excludeFiles, forceResync }
   }
+  const loader = choice.selection
+  const minecraftVersion = choice.value.minecraftVersion.value.version.trim()
+  const mods = choice.value.mods.map((mod) =>
+    fromModVersion(mod.slug.trim(), mod.version),
+  )
+  const missing = await unavailableMods(mods, loader, minecraftVersion)
+  if (missing.length) {
+    throw new Error(
+      i18n(
+        'Modrinth has no ${loader} build for Minecraft ${version} of: ${mods}. The server would not start. Remove them, choose another Minecraft version, or pin a version.',
+        {
+          loader: loader === 'neoforge' ? 'NeoForge' : 'Fabric',
+          version: minecraftVersion,
+          mods: missing.join(', '),
+        },
+      ),
+    )
+  }
   return {
-    loader: choice.selection,
-    minecraftVersion: choice.value.minecraftVersion.value.version.trim(),
+    loader,
+    minecraftVersion,
     build: choice.value.loaderVersion?.trim() || undefined,
-    mods: choice.value.mods.map((mod) => fromModVersion(mod.slug, mod.version)),
+    mods,
   }
 }
 
