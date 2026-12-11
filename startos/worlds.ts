@@ -347,6 +347,7 @@ export const prepareInstance = async (world: string) => {
     await symlink(target, link)
     await lchown(link, uid, gid)
   }
+  return { uid, gid }
 }
 
 let worldLayoutChange = Promise.resolve()

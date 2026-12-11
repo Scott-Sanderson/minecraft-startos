@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { writeFile } from 'node:fs/promises'
+import { chown, writeFile } from 'node:fs/promises'
 import type { T } from '@start9labs/start-sdk'
 import { serverProperties } from './fileModels/server.properties'
 import { engineBootError, engineJava, engineMinecraftVersion } from './engines'
@@ -119,17 +119,17 @@ const minecraftDaemons = async (effects: T.Effects) => {
   const props = await serverProperties.read().once()
   if (!props) throw new Error('no server.properties')
   const instance = instanceSubpath(world)
-  await prepareInstance(world)
+  const { uid, gid } = await prepareInstance(world)
+  const instanceProperties = `${instance}/server.properties`
   await serverProperties
-    .withPath({
-      base: sdk.volumes.main,
-      subpath: `${instance}/server.properties`,
-    })
+    .withPath({ base: sdk.volumes.main, subpath: instanceProperties })
     .merge(effects, {
       ...props,
       'level-name': instanceSaveFolder,
       'level-seed': settings?.seed ?? '',
     })
+  // Written as root; the server rewrites it on start and must own it.
+  await chown(sdk.volumes.main.subpath(instanceProperties), uid, gid)
 
   const rconProxySub = sdk.SubContainer.of(
     effects,
