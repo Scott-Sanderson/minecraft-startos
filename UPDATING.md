@@ -12,7 +12,7 @@ This package wraps `itzg/minecraft-server` (the canonical containerized Minecraf
   curl -fsSL "https://hub.docker.com/v2/repositories/itzg/minecraft-server/tags?page_size=20&ordering=last_updated" \
     | jq -r '.results[] | "\(.name)\t\(.digest)"'
   ```
-- Pinned in `startos/manifest/index.ts` in the `minecraft-server` image's `IMAGE` build argument. Check that `assets/start-hosted-modpack.sh` still execs the image's entrypoint and `SERVER_RUNNER` still runs after the modpack installer applies its files.
+- Pinned in `startos/manifest/index.ts` in the `minecraft-server` image's `IMAGE` build argument. Check that `assets/start-hosted-modpack.sh` still execs the image's entrypoint and `SERVER_RUNNER` still runs after the modpack installer applies its files. Recheck `startos/modrinthMods.ts` against the image's Modrinth resolver (`mc-image-helper`'s `modrinth` command): which version types each channel accepts, how a pin is matched (version number, name, or an 8-character version ID), and NeoForge's fallback to Forge builds.
 - **The base tag's Java is also named in code.** `bundledJavaVersion` and the `javaVersionSchema` enum in `startos/fileModels/store.json.ts` name the bundled Java; moving to a tag with a newer Java means adding that version to the enum and pointing `bundledJavaVersion` at it, or the bundled Java is downloaded a second time. When a Mojang release raises its Java (its version JSON's `javaVersion.majorVersion`), add the new floor to `javaFloors` in `startos/minecraftVersions.ts`, which picks every modded world's Java.
 
 **Mojang Minecraft release** — the Minecraft server release the image starts.

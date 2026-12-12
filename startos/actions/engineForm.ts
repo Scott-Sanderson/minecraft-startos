@@ -9,8 +9,14 @@ import {
   type WorldSettings,
 } from '../fileModels/store.json'
 import { i18n } from '../i18n'
-import { engineChangeError, enginePackPath, sameLineage } from '../engines'
+import {
+  engineChangeError,
+  enginePackPath,
+  loaderName,
+  sameLineage,
+} from '../engines'
 import { supportedMinecraftVersions } from '../minecraftVersions'
+import { unavailableMods } from '../modrinthMods'
 import {
   maximumUploadBytes,
   pinnedPackUrl,
@@ -353,11 +359,47 @@ const engineFromInput = async (
     )
     return { ...pack, loader: 'modpack', excludeFiles, forceResync }
   }
+  const loader = choice.selection
+  const minecraftVersion = choice.value.minecraftVersion.value.version.trim()
+  const mods = choice.value.mods.map((mod) =>
+    fromModVersion(mod.slug.trim(), mod.version),
+  )
   return {
-    loader: choice.selection,
-    minecraftVersion: choice.value.minecraftVersion.value.version.trim(),
+    loader,
+    minecraftVersion,
     build: choice.value.loaderVersion?.trim() || undefined,
-    mods: choice.value.mods.map((mod) => fromModVersion(mod.slug, mod.version)),
+    mods,
+  }
+}
+
+type ModdedEngine = Extract<Engine, { loader: 'neoforge' | 'fabric' }>
+
+// The image's installer exits on a mod it can't resolve, every start.
+const refuseUnavailableMods = async (engine: ModdedEngine) => {
+  const result = await unavailableMods(
+    engine.mods,
+    engine.loader,
+    engine.minecraftVersion,
+  )
+  if (result?.notMods.length) {
+    throw new Error(
+      i18n(
+        'Not mods on Modrinth: ${mods}. Enter each name exactly as it appears in its Modrinth address, and add a modpack with the Modrinth Modpack option instead.',
+        { mods: result.notMods.join(', ') },
+      ),
+    )
+  }
+  if (result?.noBuild.length) {
+    throw new Error(
+      i18n(
+        'Modrinth has no ${loader} build for Minecraft ${version} of: ${mods}. The server would not start with them. Remove them or choose another Minecraft version.',
+        {
+          loader: loaderName(engine.loader),
+          version: engine.minecraftVersion,
+          mods: result.noBuild.join(', '),
+        },
+      ),
+    )
   }
 }
 
@@ -369,6 +411,18 @@ export const saveWorldEngine = async (
   { engine: previous, seed }: WorldSettings,
 ) => {
   const engine = await engineFromInput(choice, previous)
+  if (engine.loader === 'neoforge' || engine.loader === 'fabric') {
+    // Engine rules first, so their errors win; the lookup stays outside the
+    // layout lock, which re-checks the rules below.
+    const ruleError = await engineChangeError(
+      world,
+      previous,
+      engine,
+      await worldExists(world),
+    )
+    if (ruleError) throw new Error(ruleError)
+    await refuseUnavailableMods(engine)
+  }
   const previousFile = enginePackPath(previous)
   const nextFile = enginePackPath(engine)
   await changeWorldLayout(async () => {
