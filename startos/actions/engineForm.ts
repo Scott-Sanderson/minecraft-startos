@@ -64,9 +64,9 @@ const modVersionField = Value.union({
   }),
 })
 
+// The list is newest first; each loader opens on its own newest stable release.
 const minecraftVersionField = (versions: string[] | null) => {
   const versionName = i18n('Version')
-  const hasDefaultRelease = versions?.includes(moddedDefaultVersion)
   const manual = InputSpec.of({
     version: Value.text({
       name: versionName,
@@ -82,7 +82,7 @@ const minecraftVersionField = (versions: string[] | null) => {
       spec: InputSpec.of({
         version: Value.select({
           name: versionName,
-          default: hasDefaultRelease ? moddedDefaultVersion : versions[0],
+          default: versions[0],
           values: Object.fromEntries(versions.map((v) => [v, v])),
         }),
       }),
@@ -95,7 +95,7 @@ const minecraftVersionField = (versions: string[] | null) => {
     description: i18n(
       'Minecraft version for the modded server. It must be supported by the loader and the mods. The server runs on the Java this version needs. Every client must run this version.',
     ),
-    default: hasDefaultRelease ? 'listed' : 'manual',
+    default: versions?.length ? 'listed' : 'manual',
     variants: Variants.of(variants),
   })
 }
