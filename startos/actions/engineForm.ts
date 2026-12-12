@@ -135,17 +135,18 @@ const moddedSpec = (loader: StandaloneModLoader, versions: string[] | null) =>
             slug: Value.text({
               name: i18n('Modrinth Project Slug'),
               description: i18n(
-                "The part of the mod's Modrinth address after /mod/, or its project ID.",
+                "The part of the mod's Modrinth address after /mod/, or its project ID. A row left empty is ignored.",
               ),
-              required: true,
+              required: false,
               default: null,
               placeholder: 'lithium',
               masked: false,
             }),
             version: modVersionField,
           }),
+          // Duplicates are checked on save: the form would count two
+          // empty rows as duplicates.
           displayAs: '{{slug}}',
-          uniqueBy: 'slug',
         },
       ),
     ),
@@ -361,9 +362,26 @@ const engineFromInput = async (
   }
   const loader = choice.selection
   const minecraftVersion = choice.value.minecraftVersion.value.version.trim()
-  const mods = choice.value.mods.map((mod) =>
-    fromModVersion(mod.slug.trim(), mod.version),
-  )
+  // An extra row left empty should not block the save.
+  const mods = choice.value.mods.flatMap((mod) => {
+    const slug = mod.slug?.trim()
+    return slug ? [fromModVersion(slug, mod.version)] : []
+  })
+  const seen = new Set<string>()
+  for (const { slug } of mods) {
+    const key = slug.toLowerCase()
+    if (seen.has(key)) {
+      throw new Error(
+        i18n(
+          '${slug} is listed more than once in Mods. Remove the extra row.',
+          {
+            slug,
+          },
+        ),
+      )
+    }
+    seen.add(key)
+  }
   return {
     loader,
     minecraftVersion,
