@@ -340,6 +340,13 @@ const resolvePack = async (
   return resolveRemotePack(ref)
 }
 
+const duplicateModError = (slug: string) =>
+  new Error(
+    i18n('${slug} is listed more than once in Mods. Remove the extra row.', {
+      slug,
+    }),
+  )
+
 const engineFromInput = async (
   choice: EngineChoice,
   keep: Engine | null,
@@ -370,16 +377,7 @@ const engineFromInput = async (
   const seen = new Set<string>()
   for (const { slug } of mods) {
     const key = slug.toLowerCase()
-    if (seen.has(key)) {
-      throw new Error(
-        i18n(
-          '${slug} is listed more than once in Mods. Remove the extra row.',
-          {
-            slug,
-          },
-        ),
-      )
-    }
+    if (seen.has(key)) throw duplicateModError(slug)
     seen.add(key)
   }
   return {
@@ -407,6 +405,7 @@ const refuseUnavailableMods = async (engine: ModdedEngine) => {
       ),
     )
   }
+  if (result?.duplicate) throw duplicateModError(result.duplicate)
   if (result?.noBuild.length) {
     throw new Error(
       i18n(
