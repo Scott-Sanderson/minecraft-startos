@@ -305,6 +305,7 @@ const dict = {
   'Modrinth has no ${loader} build for Minecraft ${version} of: ${mods}. The server would not start with them. Remove them or choose another Minecraft version.': 578,
   'Not mods on Modrinth: ${mods}. Enter each name exactly as it appears in its Modrinth address, and add a modpack with the Modrinth Modpack option instead.': 579,
   '${slug} is listed more than once in Mods. Remove the extra row.': 580,
+  '${first} and ${second} are the same mod on Modrinth. Remove one of the rows.': 581,
 } as const
 
 /**

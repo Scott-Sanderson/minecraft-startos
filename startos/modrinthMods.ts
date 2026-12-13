@@ -48,8 +48,8 @@ const isVersionId = (pin: string) => /^[a-zA-Z0-9]{8}$/.test(pin)
 export type UnavailableMods = {
   /** No such project on Modrinth, or a project that is not a mod. */
   notMods: string[]
-  /** Second reference to a project already listed by another name. */
-  duplicate: string | null
+  /** Two rows naming one project, such as its slug and its ID. */
+  sameProject: [string, string] | null
   /** No build for the loader and Minecraft version on the mod's channel or pin. */
   noBuild: string[]
 }
@@ -115,7 +115,7 @@ export const unavailableMods = async (
   loader: StandaloneModLoader,
   minecraftVersion: string,
 ): Promise<UnavailableMods | null> => {
-  if (!mods.length) return { notMods: [], duplicate: null, noBuild: [] }
+  if (!mods.length) return { notMods: [], sameProject: null, noBuild: [] }
   let found: z.infer<typeof projects>
   try {
     found = projects.parse(
@@ -130,19 +130,20 @@ export const unavailableMods = async (
   // The installer matches names exactly; "Clumps" fails where "clumps" works.
   const notMods: string[] = []
   const byProject = new Map<string, ModEntry>()
-  let duplicate: string | null = null
+  // It also fails a project listed under both its slug and its ID.
+  let sameProject: [string, string] | null = null
   for (const mod of mods) {
     const project = found.find((p) => p.id === mod.slug || p.slug === mod.slug)
     if (project?.project_type !== 'mod') {
       notMods.push(mod.slug)
-    } else if (byProject.has(project.id)) {
-      duplicate ??= mod.slug
-    } else {
-      byProject.set(project.id, mod)
+      continue
     }
+    const listed = byProject.get(project.id)
+    if (listed) sameProject ??= [listed.slug, mod.slug]
+    else byProject.set(project.id, mod)
   }
-  if (notMods.length || duplicate !== null) {
-    return { notMods, duplicate, noBuild: [] }
+  if (notMods.length || sameProject) {
+    return { notMods, sameProject, noBuild: [] }
   }
   const checks = await Promise.all(
     Array.from(byProject, async ([id, mod]) => {
@@ -158,7 +159,7 @@ export const unavailableMods = async (
   )
   return {
     notMods,
-    duplicate,
+    sameProject,
     noBuild: checks.filter((slug): slug is string => slug !== null),
   }
 }

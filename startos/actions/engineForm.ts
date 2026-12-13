@@ -270,12 +270,14 @@ const fromModVersion = (
   version:
     | { selection: 'pinned'; value: { version: string } }
     | { selection: 'release' | 'beta' | 'alpha'; value: {} },
-): ModEntry =>
-  version.selection === 'pinned'
-    ? { slug, version: version.value.version }
-    : version.selection === 'release'
-      ? { slug }
-      : { slug, version: version.selection }
+): ModEntry => {
+  if (version.selection === 'release') return { slug }
+  if (version.selection !== 'pinned')
+    return { slug, version: version.selection }
+  // The installer reads a blank pin as a version named "", which no build has.
+  const pin = version.value.version.trim()
+  return pin ? { slug, version: pin } : { slug }
+}
 
 /** The form values that re-open an engine unchanged. */
 export const engineToInput = (engine: Engine) => {
@@ -405,7 +407,15 @@ const refuseUnavailableMods = async (engine: ModdedEngine) => {
       ),
     )
   }
-  if (result?.duplicate) throw duplicateModError(result.duplicate)
+  if (result?.sameProject) {
+    const [first, second] = result.sameProject
+    throw new Error(
+      i18n(
+        '${first} and ${second} are the same mod on Modrinth. Remove one of the rows.',
+        { first, second },
+      ),
+    )
+  }
   if (result?.noBuild.length) {
     throw new Error(
       i18n(
